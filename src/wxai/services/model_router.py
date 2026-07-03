@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
 from functools import lru_cache
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, or_
+from sqlalchemy import select, and_, or_, update
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
 from langchain_core.language_models.base import BaseLanguageModel
@@ -67,9 +67,10 @@ class ModelRouterService:
 
     def __init__(self, db: AsyncSession):
         self.db = db
-        self._model_cache: Dict[int, BaseLanguageModel] = {}
         self._circuit_breakers: Dict[int, CircuitBreaker] = {}
         self._rate_limiters: Dict[int, List[datetime]] = {}
+        # 使用 lru_cache 缓存模型实例，最多缓存 32 个
+        self._model_cache = lru_cache(maxsize=32)(self._create_langchain_model)
 
     async def create_model_config(
         self, config_data: AIModelConfigCreate
@@ -85,9 +86,10 @@ class ModelRouterService:
         # 如果设置为主模型，取消其他主模型
         if config_data.is_primary:
             await self.db.execute(
-                select(AIModelConfig).where(AIModelConfig.is_primary == True)
+                update(AIModelConfig)
+                .where(AIModelConfig.is_primary == True)
+                .values(is_primary=False)
             )
-            # TODO: 实现取消其他主模型的逻辑
 
         db_config = AIModelConfig(**config_data.model_dump())
         self.db.add(db_config)
@@ -143,9 +145,8 @@ class ModelRouterService:
         for field, value in update_data.items():
             setattr(db_config, field, value)
 
-        # 清除缓存
-        if config_id in self._model_cache:
-            del self._model_cache[config_id]
+        # 清除缓存（lru_cache 不支持直接删除，需要重新初始化）
+        self._model_cache.cache_clear()
 
         await self.db.commit()
         await self.db.refresh(db_config)
@@ -162,8 +163,7 @@ class ModelRouterService:
             return False
 
         # 清除缓存
-        if config_id in self._model_cache:
-            del self._model_cache[config_id]
+        self._model_cache.cache_clear()
         if config_id in self._circuit_breakers:
             del self._circuit_breakers[config_id]
 
@@ -217,12 +217,8 @@ class ModelRouterService:
         
         return await self._get_langchain_model(config)
 
-    async def _get_langchain_model(self, config: AIModelConfig) -> BaseLanguageModel:
-        """获取 LangChain 模型实例"""
-        # 检查缓存
-        if config.id in self._model_cache:
-            return self._model_cache[config.id]
-
+    def _create_langchain_model(self, config: AIModelConfig) -> BaseLanguageModel:
+        """创建 LangChain 模型实例（用于 lru_cache）"""
         # 根据提供商创建模型
         if config.provider.lower() == "openai":
             model = ChatOpenAI(
@@ -244,9 +240,11 @@ class ModelRouterService:
         else:
             raise ValueError(f"不支持的提供商: {config.provider}")
 
-        # 缓存模型
-        self._model_cache[config.id] = model
         return model
+
+    async def _get_langchain_model(self, config: AIModelConfig) -> BaseLanguageModel:
+        """获取 LangChain 模型实例（带缓存）"""
+        return self._model_cache(config)
 
     async def check_rate_limit(self, config_id: int) -> bool:
         """检查速率限制"""

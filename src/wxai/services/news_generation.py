@@ -62,23 +62,31 @@ class NewsGenerationService:
             system_prompt = render_result.system_prompt
             user_prompt = render_result.user_prompt
 
-        # 获取模型
-        if request.model_config_id:
-            model = await self.model_router.get_model_by_id(request.model_config_id)
+        # 获取模型（带熔断器检查）
+        model_config_id = request.model_config_id
+        exclude_ids = []
+        
+        # 尝试获取指定模型或主模型
+        if model_config_id:
+            model = await self.model_router.get_model_by_id(model_config_id)
             if not model:
-                return NewsGenerationResponse(
-                    task_id=0,
-                    status=TaskStatusEnum.FAILED,
-                    error="指定的模型不可用"
-                )
+                # 模型不可用，尝试备用模型
+                model = await self.model_router.get_fallback_model(exclude_ids=[model_config_id])
+                if model:
+                    exclude_ids.append(model_config_id)
         else:
             model = await self.model_router.get_primary_model()
-            if not model:
-                return NewsGenerationResponse(
-                    task_id=0,
-                    status=TaskStatusEnum.FAILED,
-                    error="没有可用的模型"
-                )
+        
+        # 如果主模型不可用，尝试备用模型
+        if not model:
+            model = await self.model_router.get_fallback_model(exclude_ids=exclude_ids)
+        
+        if not model:
+            return NewsGenerationResponse(
+                task_id=0,
+                status=TaskStatusEnum.FAILED,
+                error="没有可用的模型"
+            )
 
         # 创建任务记录
         task = AITask(
@@ -158,9 +166,9 @@ class NewsGenerationService:
             await self.db.commit()
 
             # 记录模型使用情况
-            if request.model_config_id:
+            if model_config_id:
                 await self.model_router.record_usage(
-                    config_id=request.model_config_id,
+                    config_id=model_config_id,
                     input_tokens=task.input_tokens,
                     output_tokens=task.output_tokens,
                     latency_ms=latency_ms,
@@ -180,9 +188,9 @@ class NewsGenerationService:
             await self.db.commit()
 
             # 记录失败
-            if request.model_config_id:
+            if model_config_id:
                 await self.model_router.record_usage(
-                    config_id=request.model_config_id,
+                    config_id=model_config_id,
                     input_tokens=0,
                     output_tokens=0,
                     latency_ms=0,
