@@ -4,10 +4,12 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from wxai.core.security import decode_token
 from wxai.db.session import get_db
+from wxai.models.file import File
 from wxai.models.user import User
 from wxai.services.auth import AuthService
 
@@ -89,3 +91,44 @@ async def require_permissions(*permissions: str):
         return current_user
 
     return permission_checker
+
+
+async def check_file_access(
+    file_id: str,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> File:
+    """检查文件访问权限"""
+    result = await db.execute(
+        select(File).where(File.id == file_id, File.is_deleted == False)
+    )
+    file_record = result.scalar_one_or_none()
+
+    if not file_record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="文件不存在",
+        )
+
+    # 超级用户可以访问所有文件
+    if current_user.is_superuser:
+        return file_record
+
+    # 公开文件所有人可访问
+    if file_record.is_public or file_record.access_level == "public":
+        return file_record
+
+    # 私有文件只有上传者可访问
+    if file_record.access_level == "private":
+        if file_record.uploaded_by != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="无权访问此文件",
+            )
+
+    # 受保护文件需要登录用户
+    if file_record.access_level == "protected":
+        # 已登录用户可访问
+        pass
+
+    return file_record

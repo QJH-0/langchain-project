@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File as FastAPIFile, Form, Query, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from wxai.core.deps import get_current_user
+from wxai.core.deps import check_file_access, get_current_user
 from wxai.db.session import get_db
 from wxai.models.file import File
 from wxai.models.user import User
@@ -121,11 +121,7 @@ async def get_file(
     current_user: User = Depends(get_current_user),
 ) -> FileResponse:
     """获取文件详情"""
-    file_record = await file_service.get_file(db, file_id)
-    
-    if not file_record:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=404, detail="文件不存在")
+    file_record = await check_file_access(file_id, current_user, db)
     
     return FileResponse(
         id=file_record.id,
@@ -156,11 +152,7 @@ async def get_file_url(
     current_user: User = Depends(get_current_user),
 ) -> PresignedUrlResponse:
     """获取文件预签名 URL"""
-    file_record = await file_service.get_file(db, file_id)
-    
-    if not file_record:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=404, detail="文件不存在")
+    file_record = await check_file_access(file_id, current_user, db)
     
     url = await file_service.get_file_url(db, file_id, timedelta(seconds=expires))
     
@@ -184,11 +176,7 @@ async def delete_file(
     current_user: User = Depends(get_current_user),
 ) -> FileDeleteResponse:
     """删除文件"""
-    file_record = await file_service.get_file(db, file_id)
-    
-    if not file_record:
-        from fastapi import HTTPException
-        raise HTTPException(status_code=404, detail="文件不存在")
+    file_record = await check_file_access(file_id, current_user, db)
     
     deleted = await file_service.delete_file(db, file_id, deleted_by=current_user.id)
     

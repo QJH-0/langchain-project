@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from sqlalchemy import BigInteger, DateTime, Integer, JSON, String, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from wxai.db.session import Base
@@ -38,6 +38,10 @@ class File(Base):
     
     # 上传者信息
     uploaded_by: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    
+    # 访问权限
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)  # 是否公开
+    access_level: Mapped[str] = mapped_column(String(20), default="private", nullable=False)  # private, public, protected
     
     # 访问统计
     download_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

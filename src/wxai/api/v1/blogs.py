@@ -14,14 +14,8 @@ from wxai.schemas.blog import (
     BlogPublishRequest,
     BlogResponse,
     BlogUpdate,
-    CategoryCreate,
-    CategoryResponse,
-    CategoryUpdate,
-    TagCreate,
-    TagResponse,
-    TagUpdate,
 )
-from wxai.services.blog import BlogService, CategoryService, TagService
+from wxai.services.blog import BlogService
 
 router = APIRouter()
 
@@ -123,111 +117,3 @@ async def increment_view_count(
     """增加浏览量"""
     await BlogService.increment_view_count(db, blog_id)
     return {"message": "浏览量增加成功"}
-
-
-# ===== 分类 =====
-
-@router.get("/categories", response_model=list[CategoryResponse], tags=["Categories"])
-async def get_categories(
-    skip: Annotated[int, Query(0, ge=0)] = 0,
-    limit: Annotated[int, Query(100, ge=1, le=100)] = 100,
-    is_active: bool | None = None,
-    db: AsyncSession = Depends(get_db),
-) -> list[CategoryResponse]:
-    """获取分类列表"""
-    return await CategoryService.get_categories(db, skip, limit, is_active)
-
-
-@router.get("/categories/{category_id}", response_model=CategoryResponse, tags=["Categories"])
-async def get_category(
-    category_id: str,
-    db: AsyncSession = Depends(get_db),
-) -> CategoryResponse:
-    """获取分类详情"""
-    return await CategoryService.get_category(db, category_id)
-
-
-@router.post("/categories", response_model=CategoryResponse, tags=["Categories"])
-async def create_category(
-    category_data: CategoryCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> CategoryResponse:
-    """创建分类"""
-    return await CategoryService.create_category(db, category_data)
-
-
-@router.put("/categories/{category_id}", response_model=CategoryResponse, tags=["Categories"])
-async def update_category(
-    category_id: str,
-    category_data: CategoryUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> CategoryResponse:
-    """更新分类"""
-    return await CategoryService.update_category(db, category_id, category_data)
-
-
-@router.delete("/categories/{category_id}", tags=["Categories"])
-async def delete_category(
-    category_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict[str, str]:
-    """删除分类"""
-    await CategoryService.delete_category(db, category_id)
-    return {"message": "分类删除成功"}
-
-
-# ===== 标签 =====
-
-@router.get("/tags", response_model=list[TagResponse], tags=["Tags"])
-async def get_tags(
-    skip: Annotated[int, Query(0, ge=0)] = 0,
-    limit: Annotated[int, Query(100, ge=1, le=100)] = 100,
-    is_active: bool | None = None,
-    db: AsyncSession = Depends(get_db),
-) -> list[TagResponse]:
-    """获取标签列表"""
-    return await TagService.get_tags(db, skip, limit, is_active)
-
-
-@router.get("/tags/{tag_id}", response_model=TagResponse, tags=["Tags"])
-async def get_tag(
-    tag_id: str,
-    db: AsyncSession = Depends(get_db),
-) -> TagResponse:
-    """获取标签详情"""
-    return await TagService.get_tag(db, tag_id)
-
-
-@router.post("/tags", response_model=TagResponse, tags=["Tags"])
-async def create_tag(
-    tag_data: TagCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> TagResponse:
-    """创建标签"""
-    return await TagService.create_tag(db, tag_data)
-
-
-@router.put("/tags/{tag_id}", response_model=TagResponse, tags=["Tags"])
-async def update_tag(
-    tag_id: str,
-    tag_data: TagUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> TagResponse:
-    """更新标签"""
-    return await TagService.update_tag(db, tag_id, tag_data)
-
-
-@router.delete("/tags/{tag_id}", tags=["Tags"])
-async def delete_tag(
-    tag_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-) -> dict[str, str]:
-    """删除标签"""
-    await TagService.delete_tag(db, tag_id)
-    return {"message": "标签删除成功"}
