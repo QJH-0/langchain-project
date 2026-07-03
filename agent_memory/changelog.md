@@ -13,3 +13,13 @@
   - 健康检查端点（/health、/ready、/metrics）
   - API响应规范（统一成功/失败响应包装、trace_id传播、Pydantic v2校验）
   - 测试与验证（单元测试、集成测试、健康检查）
+- 完成Phase 2：用户认证与权限
+  - 用户模型（SQLAlchemy 2.0 Mapped语法，bcrypt哈希）
+  - JWT认证（Access Token 15min + Refresh Token 7天轮换机制）
+  - 注册/登录API（/api/v1/auth/register, /login, /refresh, /logout）
+  - RBAC权限模型（Role、Permission、RolePermission关联表）
+  - 权限中间件（FastAPI Depends装饰器，支持@require_permissions）
+  - 安全加固（登录失败限流、密码强度校验）
+  - 用户管理API（CRUD、角色分配、账户启停）
+  - 数据库迁移文件（用户和角色表）
+  - 测试与验证（单元测试、集成测试）

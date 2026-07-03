@@ -12,7 +12,7 @@ from wxai.middleware.cors import setup_cors
 from wxai.middleware.exception import setup_exception_handlers
 from wxai.middleware.logging import LoggingMiddleware, configure_logging
 from wxai.middleware.request_id import RequestIDMiddleware
-from wxai.api.v1 import health
+from wxai.api.v1 import auth, health, users
 
 
 @asynccontextmanager
@@ -44,6 +44,8 @@ def create_app() -> FastAPI:
 
     # 注册路由
     app.include_router(health.router, prefix="/api/v1", tags=["Health"])
+    app.include_router(auth.router, prefix="/api/v1/auth", tags=["Auth"])
+    app.include_router(users.router, prefix="/api/v1/users", tags=["Users"])
 
     # 根路径
     @app.get("/")
