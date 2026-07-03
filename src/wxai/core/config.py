@@ -122,6 +122,38 @@ class Settings(BaseSettings):
         description="Anthropic 模型",
     )
 
+    # File Upload
+    max_file_size_image: int = Field(default=10 * 1024 * 1024, description="图片最大文件大小（字节）")
+    max_file_size_document: int = Field(default=50 * 1024 * 1024, description="文档最大文件大小（字节）")
+    max_file_size_video: int = Field(default=100 * 1024 * 1024, description="视频最大文件大小（字节）")
+    max_file_size_other: int = Field(default=20 * 1024 * 1024, description="其他文件最大文件大小（字节）")
+    allowed_mime_types: List[str] = Field(
+        default=[
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+            "image/gif",
+            "image/svg+xml",
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.ms-powerpoint",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "text/plain",
+            "text/markdown",
+            "text/csv",
+            "text/x-python",
+            "text/javascript",
+            "application/json",
+            "application/xml",
+            "text/xml",
+        ],
+        description="允许的 MIME 类型",
+    )
+    file_presigned_url_expires: int = Field(default=3600, description="预签名 URL 过期时间（秒）")
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, v):
