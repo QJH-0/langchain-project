@@ -22,6 +22,19 @@ router = APIRouter()
 
 # ===== 博客文章 =====
 
+@router.get("/search", response_model=list[BlogListResponse], tags=["Blogs"])
+async def search_blogs(
+    q: Annotated[str, Query(..., min_length=1, description="搜索关键词")],
+    skip: Annotated[int, Query(0, ge=0)] = 0,
+    limit: Annotated[int, Query(20, ge=1, le=100)] = 20,
+    status: str | None = None,
+    db: AsyncSession = Depends(get_db),
+) -> list[BlogListResponse]:
+    """全文搜索博客"""
+    blogs, _ = await BlogService.search_blogs(db, q, skip, limit, status)
+    return blogs
+
+
 @router.get("", response_model=list[BlogListResponse], tags=["Blogs"])
 async def get_blogs(
     skip: Annotated[int, Query(0, ge=0)] = 0,

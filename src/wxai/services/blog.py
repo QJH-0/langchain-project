@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import select, and_, or_
+from sqlalchemy import select, and_, or_, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -25,6 +25,46 @@ from wxai.schemas.blog import (
 
 class BlogService:
     """博客管理服务"""
+
+    @staticmethod
+    async def search_blogs(
+        db: AsyncSession,
+        search_query: str,
+        skip: int = 0,
+        limit: int = 20,
+        status: str | None = None,
+    ) -> tuple[list[BlogListResponse], int]:
+        """全文搜索博客"""
+        # 使用 PostgreSQL 全文搜索
+        search_vector = func.to_tsvector('simple', Blog.title + ' ' + Blog.content + ' ' + Blog.excerpt)
+        search_query_ts = func.plainto_tsquery('simple', search_query)
+        
+        query = select(Blog).options(selectinload(Blog.categories), selectinload(Blog.tags))
+        
+        # 全文搜索条件
+        conditions = [search_vector.op('@@')(search_query_ts)]
+        
+        # 状态筛选
+        if status:
+            conditions.append(Blog.status == status)
+        
+        # 软删除过滤
+        conditions.append(Blog.deleted_at.is_(None))
+        
+        query = query.where(and_(*conditions))
+
+        # 获取总数
+        count_query = select(func.count(Blog.id)).where(and_(*conditions))
+        count_result = await db.execute(count_query)
+        total = count_result.scalar()
+
+        # 按相关性排序
+        query = query.order_by(func.ts_rank(search_vector, search_query_ts).desc())
+        query = query.offset(skip).limit(limit)
+        result = await db.execute(query)
+        blogs = result.scalars().all()
+
+        return [BlogListResponse.model_validate(blog) for blog in blogs], total
 
     @staticmethod
     async def get_blogs(

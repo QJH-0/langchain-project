@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from wxai.api.v1 import auth, blogs, categories, files, health, pages, projects, tags, users
+from wxai.api.v1 import auth, blogs, categories, comments, files, health, pages, projects, tags, users
 
 router = APIRouter()
 router.include_router(health.router, prefix="/health", tags=["Health"])
@@ -14,3 +14,4 @@ router.include_router(categories.router, prefix="/categories", tags=["Categories
 router.include_router(tags.router, prefix="/tags", tags=["Tags"])
 router.include_router(projects.router, prefix="/projects", tags=["Projects"])
 router.include_router(pages.router, prefix="/pages", tags=["Pages"])
+router.include_router(comments.router, prefix="/comments", tags=["Comments"])

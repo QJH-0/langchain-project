@@ -21,6 +21,12 @@ from wxai.schemas.blog import (
     TagUpdate,
 )
 from wxai.schemas.common import PageParams, PaginatedResponse
+from wxai.schemas.comment import (
+    CommentCreate,
+    CommentListResponse,
+    CommentResponse,
+    CommentUpdate,
+)
 from wxai.schemas.file import (
     FileDeleteResponse,
     FileListResponse,
@@ -83,4 +89,8 @@ __all__ = [
     "PageCreate",
     "PageUpdate",
     "PageResponse",
+    "CommentCreate",
+    "CommentUpdate",
+    "CommentResponse",
+    "CommentListResponse",
 ]
