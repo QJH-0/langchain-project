@@ -13,10 +13,13 @@ import trafilatura
 from readability_lxml import Document
 from crawl4ai import AsyncWebCrawler
 from playwright.async_api import async_playwright
+import structlog
 
 from src.wxai.core.config import settings
 from src.wxai.models.news import NewsSource, NewsArticle
 from src.wxai.db.session import async_session_maker
+
+logger = structlog.get_logger(__name__)
 
 
 class CrawlerEngine:
@@ -138,7 +141,7 @@ class ContentCleaner:
     def __init__(self):
         pass
 
-    def extract_with_trafilatura(self, html: str, url:(str) = "") -> Optional[Dict[str, Any]]:
+    def extract_with_trafilatura(self, html: str, url: str = "") -> Optional[Dict[str, Any]]:
         """使用trafilatura提取内容"""
         try:
             content = trafilatura.extract(
@@ -157,7 +160,7 @@ class ContentCleaner:
                 }
             return None
         except Exception as e:
-            print(f"Trafilatura extraction failed: {e}")
+            logger.error("Trafilatura extraction failed", error=str(e))
             return None
 
     def extract_with_readability(self, html: str) -> Optional[Dict[str, Any]]:
@@ -178,7 +181,7 @@ class ContentCleaner:
                 }
             return None
         except Exception as e:
-            print(f"Readability extraction failed: {e}")
+            logger.error("Readability extraction failed", error=str(e))
             return None
 
     def extract_with_newspaper4k(self, html: str, url: str) -> Optional[Dict[str, Any]]:
@@ -199,7 +202,7 @@ class ContentCleaner:
                 "method": "newspaper4k",
             }
         except Exception as e:
-            print(f"Newspaper4k extraction failed: {e}")
+            logger.error("Newspaper4k extraction failed", error=str(e))
             return None
 
     def _html_to_markdown(self, soup: BeautifulSoup) -> str:

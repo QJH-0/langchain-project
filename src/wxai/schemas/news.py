@@ -20,6 +20,7 @@ class NewsSourceBase(BaseModel):
     timeout: int = Field(default=30, ge=1, le=300, description="超时时间（秒）")
     keywords: Optional[List[str]] = Field(None, description="关键词列表")
     keyword_match_mode: str = Field(default="any", pattern="^(any|all|exact)$", description="匹配模式")
+    category: Optional[str] = Field(None, max_length=100, description="默认分类")
     is_active: bool = Field(default=True, description="是否启用")
     priority: int = Field(default=0, ge=0, le=100, description="优先级")
 
@@ -86,6 +87,8 @@ class NewsArticleBase(BaseModel):
     cover_image: Optional[str] = Field(None, max_length=500, description="封面图URL")
     matched_keywords: Optional[List[str]] = Field(None, description="命中的关键词")
     keyword_score: Optional[float] = Field(None, ge=0, le=1, description="关键词匹配得分")
+    category: Optional[str] = Field(None, max_length=100, description="文章分类")
+    language: Optional[str] = Field(None, max_length=10, description="文章语言（ISO 639-1）")
 
 
 class NewsArticleCreate(NewsArticleBase):

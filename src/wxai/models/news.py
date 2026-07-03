@@ -39,6 +39,9 @@ class NewsSource(Base):
         String(20), default="any", comment="匹配模式：any/all/exact"
     )
     
+    # 分类配置
+    category: Mapped[Optional[str]] = mapped_column(String(100), comment="默认分类")
+    
     # 状态
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, comment="是否启用")
     priority: Mapped[int] = mapped_column(Integer, default=0, comment="优先级（数字越大优先级越高）")
@@ -98,6 +101,10 @@ class NewsArticle(Base):
     # 关键词匹配
     matched_keywords: Mapped[Optional[list[str]]] = mapped_column(JSON, comment="命中的关键词")
     keyword_score: Mapped[Optional[float]] = mapped_column(Float, comment="关键词匹配得分")
+    
+    # 分类和语言
+    category: Mapped[Optional[str]] = mapped_column(String(100), comment="文章分类")
+    language: Mapped[Optional[str]] = mapped_column(String(10), comment="文章语言（ISO 639-1）")
     
     # 处理状态
     status: Mapped[str] = mapped_column(

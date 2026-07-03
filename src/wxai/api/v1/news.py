@@ -155,6 +155,8 @@ async def list_news_articles(
     status: Optional[str] = None,
     ai_processed: Optional[bool] = None,
     wechat_published: Optional[bool] = None,
+    category: Optional[str] = None,
+    language: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -172,6 +174,12 @@ async def list_news_articles(
     
     if wechat_published is not None:
         query = query.where(NewsArticle.wechat_published == wechat_published)
+    
+    if category is not None:
+        query = query.where(NewsArticle.category == category)
+    
+    if language is not None:
+        query = query.where(NewsArticle.language == language)
     
     query = query.order_by(NewsArticle.created_at.desc())
     query = query.offset(skip).limit(limit)
