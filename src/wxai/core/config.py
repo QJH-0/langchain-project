@@ -154,6 +154,26 @@ class Settings(BaseSettings):
     )
     file_presigned_url_expires: int = Field(default=3600, description="预签名 URL 过期时间（秒）")
 
+    # News Crawler
+    crawler_user_agents: List[str] = Field(
+        default=[
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        ],
+        description="爬虫 User-Agent 列表",
+    )
+    crawler_request_delay_min: float = Field(default=1.0, description="请求最小延迟（秒）")
+    crawler_request_delay_max: float = Field(default=5.0, description="请求最大延迟（秒）")
+    crawler_timeout: int = Field(default=30, description="请求超时时间（秒）")
+    crawler_max_retries: int = Field(default=3, description="最大重试次数")
+    crawler_proxy_enabled: bool = Field(default=False, description="是否启用代理")
+    crawler_proxy_list: List[str] = Field(default=[], description="代理列表")
+    crawler_stealth_mode: bool = Field(default=True, description="是否启用隐身模式")
+    crawler_headless: bool = Field(default=True, description="是否使用无头浏览器")
+    crawler_simhash_threshold: int = Field(default=3, description="SimHash 去重阈值")
+    crawler_minhash_threshold: float = Field(default=0.85, description="MinHash 去重阈值")
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, v):

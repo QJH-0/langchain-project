@@ -35,6 +35,19 @@ from wxai.schemas.file import (
     PresignedUrlResponse,
 )
 from wxai.schemas.health import HealthCheckResponse
+from wxai.schemas.news import (
+    CrawlStats,
+    CrawlTaskRequest,
+    CrawlTaskResponse,
+    NewsArticleCreate,
+    NewsArticleList,
+    NewsArticleResponse,
+    NewsArticleUpdate,
+    NewsSourceCreate,
+    NewsSourceResponse,
+    NewsSourceStats,
+    NewsSourceUpdate,
+)
 from wxai.schemas.page import PageCreate, PageResponse, PageUpdate
 from wxai.schemas.project import (
     ProjectCreate,
@@ -93,4 +106,15 @@ __all__ = [
     "CommentUpdate",
     "CommentResponse",
     "CommentListResponse",
+    "NewsSourceCreate",
+    "NewsSourceUpdate",
+    "NewsSourceResponse",
+    "NewsSourceStats",
+    "NewsArticleCreate",
+    "NewsArticleUpdate",
+    "NewsArticleResponse",
+    "NewsArticleList",
+    "CrawlTaskRequest",
+    "CrawlTaskResponse",
+    "CrawlStats",
 ]

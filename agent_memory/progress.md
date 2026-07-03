@@ -63,5 +63,26 @@
 - [x] 集成测试（内容管理 API）
 - [x] Git提交（创建feature/phase-4-content分支、提交代码）
 
+## Phase 5: 新闻采集引擎（已完成 ✅）
+
+### 已完成任务
+- [x] 添加新闻采集依赖（crawl4ai、playwright、trafilatura、newspaper4k、feedparser）
+- [x] 更新配置文件（爬虫相关配置）
+- [x] 创建数据源模型（NewsSource表）
+- [x] 创建新闻文章模型（NewsArticle表）
+- [x] 创建新闻采集Schema
+- [x] 实现采集引擎（Crawl4AI + Playwright封装）
+- [x] 实现内容清洗（trafilatura/Readability/newspaper4k）
+- [x] 实现结构化输出（标题、正文、作者、时间、图片→Markdown）
+- [x] 实现去重系统（SimHash/MinHash算法）
+- [x] 实现关键词驱动（布尔表达式匹配、BM25评分）
+- [x] 实现反爬策略（User-Agent轮换、请求抖动、代理池配置）
+- [x] 实现采集监控（成功率、延迟、错误记录）
+- [x] 创建新闻采集API路由（/api/v1/news）
+- [x] 创建数据库迁移文件（004_add_news_models）
+- [x] 单元测试（采集引擎、内容清洗、去重、关键词匹配）
+- [x] 集成测试（数据源API、文章API、采集API）
+- [x] Git提交（创建feature/phase-5-news分支、提交代码）
+
 ## 其他阶段
-- Phase 5-13: 尚未开始
+- Phase 6-13: 尚未开始
