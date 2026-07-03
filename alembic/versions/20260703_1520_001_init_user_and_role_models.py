@@ -27,10 +27,16 @@ def upgrade() -> None:
         sa.Column('code', sa.String(50), nullable=False, unique=True),
         sa.Column('description', sa.String(255), nullable=True),
         sa.Column('is_active', sa.Boolean(), nullable=False, server_default='true'),
+        # Base model fields
+        sa.Column('is_deleted', sa.Boolean(), nullable=False, server_default='false'),
+        sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+        sa.Column('created_by', sa.String(100), nullable=True),
+        sa.Column('updated_by', sa.String(100), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.text('now()')),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.text('now()')),
         sa.Index('ix_roles_code', 'code'),
         sa.Index('ix_roles_name', 'name'),
+        sa.Index('ix_roles_is_deleted', 'is_deleted'),
     )
 
     # Create permissions table
@@ -42,10 +48,17 @@ def upgrade() -> None:
         sa.Column('resource', sa.String(50), nullable=False),
         sa.Column('action', sa.String(50), nullable=False),
         sa.Column('description', sa.String(255), nullable=True),
+        # Base model fields
+        sa.Column('is_deleted', sa.Boolean(), nullable=False, server_default='false'),
+        sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+        sa.Column('created_by', sa.String(100), nullable=True),
+        sa.Column('updated_by', sa.String(100), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.text('now()')),
+        sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.text('now()')),
         sa.Index('ix_permissions_code', 'code'),
         sa.Index('ix_permissions_name', 'name'),
         sa.Index('ix_permissions_resource', 'resource'),
+        sa.Index('ix_permissions_is_deleted', 'is_deleted'),
     )
 
     # Create users table
@@ -65,10 +78,16 @@ def upgrade() -> None:
         sa.Column('locked_until', sa.DateTime(timezone=True), nullable=True),
         sa.Column('last_login_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('last_login_ip', sa.String(50), nullable=True),
+        # Base model fields
+        sa.Column('is_deleted', sa.Boolean(), nullable=False, server_default='false'),
+        sa.Column('deleted_at', sa.DateTime(timezone=True), nullable=True),
+        sa.Column('created_by', sa.String(100), nullable=True),
+        sa.Column('updated_by', sa.String(100), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.text('now()')),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.text('now()')),
         sa.Index('ix_users_email', 'email'),
         sa.Index('ix_users_username', 'username'),
+        sa.Index('ix_users_is_deleted', 'is_deleted'),
     )
 
     # Create role_permissions association table

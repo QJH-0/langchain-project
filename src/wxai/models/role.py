@@ -1,10 +1,9 @@
 """角色和权限模型"""
 
-from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from sqlalchemy import Boolean, DateTime, String, func
+from sqlalchemy import Boolean, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from wxai.db.session import Base
@@ -23,12 +22,6 @@ class Role(Base):
     code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
     description: Mapped[str] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
-    )
 
     # 关系
     users: Mapped[list["User"]] = relationship(
@@ -47,12 +40,9 @@ class Permission(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     name: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
     code: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
-    resource: Mapped[str] = mapped_column(String(50), nullable False, index=True)  # 资源类型
+    resource: Mapped[str] = mapped_column(String(50), nullable=False, index=True)  # 资源类型
     action: Mapped[str] = mapped_column(String(50), nullable=False)  # 操作类型
     description: Mapped[str] = mapped_column(String(255), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
 
     # 关系
     roles: Mapped[list["Role"]] = relationship(
