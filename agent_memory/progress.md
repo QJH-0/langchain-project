@@ -84,5 +84,29 @@
 - [x] 集成测试（数据源API、文章API、采集API）
 - [x] Git提交（创建feature/phase-5-news分支、提交代码）
 
+## Phase 6: AI 处理引擎（已完成 ✅）
+
+### 已完成任务
+- [x] 添加 AI 相关依赖（langchain-openai、langchain-anthropic、langchain-google-genai、jinja2）
+- [x] 创建 Prompt 模板模型（PromptTemplate表）
+- [x] 创建 AI 模型配置模型（AIModelConfig表）
+- [x] 创建 AI 任务记录模型（AITask表）
+- [x] 创建对应的 Pydantic Schema
+- [x] 实现 Prompt 模板服务（Jinja2 引擎、渲染、版本管理）
+- [x] 实现多模型路由服务（OpenAI/Claude 统一接口）
+- [x] 实现熔断器机制（Circuit Breaker 模式）
+- [x] 实现模型健康监控
+- [x] 实现速率限制（RPM/TPM 限制）
+- [x] 实现新闻内容生成服务
+- [x] 实现内容审核服务（敏感词库 + AI 双层校验）
+- [x] 创建 AI 处理 API 路由（/api/v1/ai）
+- [x] 更新配置文件（AI 相关配置）
+- [x] 创建数据库迁移文件（005_add_ai_models）
+- [x] 单元测试（Prompt 服务、模型路由、内容审核）
+- [x] Git提交（创建feature/phase-6-ai分支、提交代码）
+
+### 待完成任务（后续阶段）
+- [ ] RAG 检索接口（向量 + BM25 混合）- 移至 Phase 9
+
 ## 其他阶段
-- Phase 6-13: 尚未开始
+- Phase 7-13: 尚未开始

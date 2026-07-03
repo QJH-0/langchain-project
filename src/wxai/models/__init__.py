@@ -8,6 +8,9 @@ from wxai.models.page import Page
 from wxai.models.project import Project
 from wxai.models.role import Role, Permission
 from wxai.models.user import User
+from wxai.models.prompt import PromptTemplate
+from wxai.models.ai_model import AIModelConfig
+from wxai.models.ai_task import AITask, TaskStatus
 
 __all__ = [
     "User",
@@ -22,4 +25,8 @@ __all__ = [
     "Comment",
     "NewsSource",
     "NewsArticle",
+    "PromptTemplate",
+    "AIModelConfig",
+    "AITask",
+    "TaskStatus",
 ]

@@ -63,6 +63,29 @@ from wxai.schemas.user import (
     UserUpdate,
     UserWithRolesResponse,
 )
+from wxai.schemas.prompt import (
+    PromptTemplateCreate,
+    PromptTemplateUpdate,
+    PromptTemplateResponse,
+    PromptTemplateRender,
+    PromptTemplateRenderResponse,
+)
+from wxai.schemas.ai_model import (
+    AIModelConfigCreate,
+    AIModelConfigUpdate,
+    AIModelConfigResponse,
+    AIModelHealthCheck,
+)
+from wxai.schemas.ai_task import (
+    AITaskCreate,
+    AITaskUpdate,
+    AITaskResponse,
+    NewsGenerationRequest,
+    NewsGenerationResponse,
+    ContentModerationRequest,
+    ContentModerationResponse,
+    TaskStatusEnum,
+)
 
 __all__ = [
     "HealthCheckResponse",
@@ -117,4 +140,21 @@ __all__ = [
     "CrawlTaskRequest",
     "CrawlTaskResponse",
     "CrawlStats",
+    "PromptTemplateCreate",
+    "PromptTemplateUpdate",
+    "PromptTemplateResponse",
+    "PromptTemplateRender",
+    "PromptTemplateRenderResponse",
+    "AIModelConfigCreate",
+    "AIModelConfigUpdate",
+    "AIModelConfigResponse",
+    "AIModelHealthCheck",
+    "AITaskCreate",
+    "AITaskUpdate",
+    "AITaskResponse",
+    "NewsGenerationRequest",
+    "NewsGenerationResponse",
+    "ContentModerationRequest",
+    "ContentModerationResponse",
+    "TaskStatusEnum",
 ]

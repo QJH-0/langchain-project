@@ -31,6 +31,10 @@ dependencies = [
     # AI Framework
     "langchain>=0.1.0",
     "langgraph>=0.0.20",
+    "langchain-openai>=0.0.5",
+    "langchain-anthropic>=0.0.5",
+    "langchain-google-genai>=0.0.5",
+    "jinja2>=3.1.2",
     
     # Task Queue
     "celery>=5.3.4",

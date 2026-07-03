@@ -121,6 +121,18 @@ class Settings(BaseSettings):
         default="claude-3-opus-20240229",
         description="Anthropic 模型",
     )
+    
+    # AI 模型路由配置
+    ai_circuit_breaker_threshold: int = Field(default=5, description="熔断器失败阈值")
+    ai_circuit_breaker_timeout: int = Field(default=60, description="熔断器超时时间（秒）")
+    ai_health_check_interval: int = Field(default=300, description="健康检查间隔（秒）")
+    ai_default_temperature: float = Field(default=0.7, description="默认温度")
+    ai_default_max_tokens: int = Field(default=4096, description="默认最大 Token 数")
+    
+    # 内容审核配置
+    moderation_enabled: bool = Field(default=True, description="是否启用内容审核")
+    moderation_threshold: float = Field(default=0.8, description="审核阈值")
+    moderation_warning_threshold: float = Field(default=0.5, description="审核警告阈值")
 
     # File Upload
     max_file_size_image: int = Field(default=10 * 1024 * 1024, description="图片最大文件大小（字节）")
