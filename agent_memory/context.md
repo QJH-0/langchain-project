@@ -1,0 +1,60 @@
+# 项目上下文
+
+## 项目信息
+- **项目名称**: WXAI 智能内容平台
+- **项目描述**: 基于 LangGraph 的多代理新闻聚合系统，支持微信公众号发布、内容管理、用户系统等功能
+- **技术栈**: FastAPI + LangGraph + PostgreSQL + Redis + Elasticsearch + MinIO
+- **开发周期**: 14-15 周（3.5 个月）
+
+## 项目结构
+```
+langchain-project/
+├── src/wxai/           # 主应用代码
+├── tests/              # 测试代码
+├── alembic/            # 数据库迁移
+├── docker-compose.yml  # Docker 编排
+├── pyproject.toml      # 项目依赖配置
+└── agent_memory/       # 项目记忆
+```
+
+## 核心依赖
+- **Web框架**: FastAPI 0.104+
+- **数据库**: SQLAlchemy 2.0 + asyncpg + Alembic
+- **缓存**: Redis 7
+- **搜索引擎**: Elasticsearch 8.19
+- **对象存储**: MinIO
+- **AI框架**: LangGraph + LangChain
+- **任务队列**: Celery + Flower
+- **配置管理**: Pydantic Settings v2
+- **日志**: structlog
+- **测试**: pytest + pytest-cov
+
+## 开发原则
+1. **阶段独立性**: 每个阶段交付时必须能独立启动并通过验收测试
+2. **接口契约先行**: 阶段间通过 REST API / 消息队列交互
+3. **测试先行**: 每阶段开发完成后必须先完成测试再提交
+4. **最小改动**: 不做无关重构，不扩大改动范围
+5. **文档同步**: 代码变更时同步更新相关文档
+
+## 当前开发阶段
+- **阶段**: Phase 1 - 基础架构脚手架
+- **状态**: 进行中
+- **目标**: 建立可运行的技术底座，所有基础设施通过 Docker Compose 一键启动
+
+## 已完成阶段
+- 无
+
+## 待完成阶段
+- Phase 1: 基础架构脚手架（进行中）
+- Phase 2: 用户认证与权限
+- Phase 3: 文件存储服务
+- Phase 4: 内容管理核心
+- Phase 5: 新闻采集引擎
+- Phase 6: AI 处理引擎
+- Phase 7: 微信发布 SDK
+- Phase 8: 工作流编排引擎
+- Phase 9: 搜索与 AI 对话
+- Phase 10: MCP 集成层
+- Phase 11: 前台前端
+- Phase 12: 后台管理前端
+- Phase 13: 端到端集成与部署

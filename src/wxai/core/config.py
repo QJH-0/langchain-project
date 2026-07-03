@@ -1,0 +1,150 @@
+"""配置管理系统 - 基于 Pydantic Settings v2"""
+
+from typing import List
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """应用配置 - 支持环境变量和 .env 文件"""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # Application
+    app_name: str = Field(default="wxai", description="应用名称")
+    app_env: str = Field(default="development", description="运行环境")
+    app_debug: bool = Field(default=True, description="调试模式")
+    app_version: str = Field(default="0.1.0", description="应用版本")
+
+    # Server
+    host: str = Field(default="0.0.0.0", description="服务监听地址")
+    port: int = Field(default=8000, description="服务端口")
+    workers: int = Field(default=1, description="工作进程数")
+
+    # Database
+    postgres_host: str = Field(default="postgres", description="PostgreSQL 主机")
+    postgres_port: int = Field(default=5432, description="PostgreSQL 端口")
+    postgres_user: str = Field(default="wxai", description="PostgreSQL 用户")
+    postgres_password: str = Field(default="wxai_password", description="PostgreSQL 密码")
+    postgres_db: str = Field(default="wxai", description="PostgreSQL 数据库名")
+    database_url: str = Field(
+        default="postgresql+asyncpg://wxai:wxai_password@postgres:5432/wxai",
+        description="数据库连接 URL",
+    )
+
+    # Redis
+    redis_host: str = Field(default="redis", description="Redis 主机")
+    redis_port: int = Field(default=6379, description="Redis 端口")
+    redis_db: int = Field(default=0, description="Redis 数据库")
+    redis_password: str = Field(default="", description="Redis 密码")
+    redis_url: str = Field(
+        default="redis://redis:6379/0",
+        description="Redis 连接 URL",
+    )
+
+    # Elasticsearch
+    es_host: str = Field(default="elasticsearch", description="Elasticsearch 主机")
+    es_port: int = Field(default=9200, description="Elasticsearch 端口")
+    es_transport_port: int = Field(default=9300, description="Elasticsearch 传输端口")
+    es_url: str = Field(
+        default="http://elasticsearch:9200",
+        description="Elasticsearch URL",
+    )
+
+    # MinIO
+    minio_host: str = Field(default="minio", description="MinIO 主机")
+    minio_port: int = Field(default=9000, description="MinIO 端口")
+    minio_console_port: int = Field(default=9001, description="MinIO 控制台端口")
+    minio_root_user: str = Field(default="minioadmin", description="MinIO 根用户")
+    minio_root_password: str = Field(default="minioadmin", description="MinIO 根密码")
+    minio_access_key: str = Field(default="minioadmin", description="MinIO 访问密钥")
+    minio_secret_key: str = Field(default="minioadmin", description="MinIO 秘密密钥")
+    minio_bucket: str = Field(default="wxai", description="MinIO 存储桶")
+    minio_use_ssl: bool = Field(default=False, description="MinIO 是否使用 SSL")
+
+    # Celery
+    celery_broker_url: str = Field(
+        default="redis://redis:6379/0",
+        description="Celery Broker URL",
+    )
+    celery_result_backend: str = Field(
+        default="redis://redis:6379/0",
+        description="Celery Result Backend",
+    )
+    flower_port: int = Field(default=5555, description="Flower 监控端口")
+
+    # Security
+    secret_key: str = Field(
+        default="your-secret-key-change-in-production",
+        description="应用密钥",
+    )
+    jwt_secret_key: str = Field(
+        default="your-jwt-secret-key-change-in-production",
+        description="JWT 密钥",
+    )
+    jwt_algorithm: str = Field(default="HS256", description="JWT 算法")
+    access_token_expire_minutes: int = Field(default=15, description="访问令牌过期时间（分钟）")
+    refresh_token_expire_days: int = Field(default=7, description="刷新令牌过期时间（天）")
+
+    # CORS
+    cors_origins: List[str] = Field(
+        default=["http://localhost:3000", "http://localhost:8080"],
+        description="CORS 允许的源",
+    )
+    cors_allow_credentials: bool = Field(default=True, description="CORS 允许凭证")
+    cors_allow_methods: List[str] = Field(default=["*"], description="CORS 允许的方法")
+    cors_allow_headers: List[str] = Field(default=["*"], description="CORS 允许的头部")
+
+    # Logging
+    log_level: str = Field(default="INFO", description="日志级别")
+    log_format: str = Field(default="json", description="日志格式")
+
+    # Monitoring
+    metrics_enabled: bool = Field(default=True, description="启用指标")
+    metrics_path: str = Field(default="/metrics", description="指标路径")
+    tracing_enabled: bool = Field(default=False, description="启用追踪")
+
+    # AI
+    openai_api_key: str = Field(default="", description="OpenAI API 密钥")
+    openai_base_url: str = Field(
+        default="https://api.openai.com/v1",
+        description="OpenAI Base URL",
+    )
+    openai_model: str = Field(default="gpt-4o", description="OpenAI 模型")
+    anthropic_api_key: str = Field(default="", description="Anthropic API 密钥")
+    anthropic_model: str = Field(
+        default="claude-3-opus-20240229",
+        description="Anthropic 模型",
+    )
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v):
+        """解析 CORS 源配置"""
+        if isinstance(v, str):
+            return [origin.strip() for origin in v.split(",")]
+        return v
+
+    @property
+    def is_development(self) -> bool:
+        """是否为开发环境"""
+        return self.app_env == "development"
+
+    @property
+    def is_production(self) -> bool:
+        """是否为生产环境"""
+        return self.app_env == "production"
+
+    @property
+    def is_testing(self) -> bool:
+        """是否为测试环境"""
+        return self.app_env == "testing"
+
+
+# 全局配置实例
+settings = Settings()
