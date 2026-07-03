@@ -7,6 +7,19 @@ from wxai.schemas.auth import (
     RefreshTokenResponse,
     RegisterRequest,
 )
+from wxai.schemas.blog import (
+    BlogCreate,
+    BlogListResponse,
+    BlogPublishRequest,
+    BlogResponse,
+    BlogUpdate,
+    CategoryCreate,
+    CategoryResponse,
+    CategoryUpdate,
+    TagCreate,
+    TagResponse,
+    TagUpdate,
+)
 from wxai.schemas.common import PageParams, PaginatedResponse
 from wxai.schemas.file import (
     FileDeleteResponse,
@@ -16,6 +29,13 @@ from wxai.schemas.file import (
     PresignedUrlResponse,
 )
 from wxai.schemas.health import HealthCheckResponse
+from wxai.schemas.page import PageCreate, PageResponse, PageUpdate
+from wxai.schemas.project import (
+    ProjectCreate,
+    ProjectListResponse,
+    ProjectResponse,
+    ProjectUpdate,
+)
 from wxai.schemas.user import (
     PermissionResponse,
     RoleResponse,
@@ -45,4 +65,22 @@ __all__ = [
     "FileListResponse",
     "PresignedUrlResponse",
     "FileDeleteResponse",
+    "BlogCreate",
+    "BlogUpdate",
+    "BlogResponse",
+    "BlogListResponse",
+    "BlogPublishRequest",
+    "CategoryCreate",
+    "CategoryUpdate",
+    "CategoryResponse",
+    "TagCreate",
+    "TagUpdate",
+    "TagResponse",
+    "ProjectCreate",
+    "ProjectUpdate",
+    "ProjectResponse",
+    "ProjectListResponse",
+    "PageCreate",
+    "PageUpdate",
+    "PageResponse",
 ]

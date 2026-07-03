@@ -29,5 +29,39 @@
 - [x] 测试与验证（单元测试、集成测试、安全测试）
 - [x] Git提交（创建feature/phase-2-auth分支、提交代码、打标签）
 
+## Phase 3: 文件存储服务（已完成 ✅）
+
+### 已完成任务
+- [x] 文件模型（File 模型，包含元数据、哈希、缩略图等字段）
+- [x] 文件 Schema（上传请求、响应、文件详情等 Pydantic 模型）
+- [x] MinIO 存储服务（上传、下载、删除、预签名 URL）
+- [x] 图片处理服务（缩略图生成、格式转换、压缩）
+- [x] 文件服务层（文件去重、类型校验、大小限制）
+- [x] 文件管理 API（上传、删除、下载、列表）
+- [x] 数据库迁移文件（002_add_file_model）
+- [x] 配置文件更新（文件大小限制、允许类型等）
+- [x] 单元测试和集成测试
+- [x] Git提交（创建feature/phase-3-files分支、提交代码）
+
+## Phase 4: 内容管理核心（已完成 ✅）
+
+### 已完成任务
+- [x] 博客模型（Blog、Category、Tag 多对多关系，软删除）
+- [x] 博客 Schema（请求/响应模型）
+- [x] 博客服务层（CRUD、状态管理、阅读时间计算）
+- [x] 博客 API（/api/v1/blogs）
+- [x] 分类和标签管理 API
+- [x] 项目模型（Project，技术栈数组、GitHub/Demo URL 校验）
+- [x] 项目 Schema
+- [x] 项目服务层（CRUD、GitHub URL 校验、星标同步）
+- [x] 项目 API（/api/v1/projects）
+- [x] 页面模型（Page，JSONB 内容存储）
+- [x] 页面 Schema
+- [x] 页面服务层和 API（/api/v1/pages）
+- [x] 数据库迁移文件（003_add_content_models）
+- [x] 单元测试（博客模型、项目模型）
+- [x] 集成测试（内容管理 API）
+- [x] Git提交（创建feature/phase-4-content分支、提交代码）
+
 ## 其他阶段
-- Phase 3-13: 尚未开始
+- Phase 5-13: 尚未开始
