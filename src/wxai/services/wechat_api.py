@@ -1,5 +1,6 @@
 """微信 API 封装服务"""
 
+import hashlib
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -145,18 +146,35 @@ class WeChatAPIClient:
             logger.error("HTTP error in request", error=str(e))
             raise WeChatAPIError(f"HTTP error: {str(e)}")
 
-    async def upload_image(self, image_data: bytes, filename: str, is_permanent: bool = False) -> str:
+    async def upload_image(self, image_data: bytes, filename: str, is_permanent: bool = False, use_cache: bool = True) -> str:
         """
-        上传图片
+        上传图片（带去重）
 
         Args:
             image_data: 图片二进制数据
             filename: 文件名
             is_permanent: 是否为永久素材（封面图需要永久素材）
+            use_cache: 是否使用去重缓存（永久素材不使用缓存）
 
         Returns:
             微信图片 URL 或 media_id
         """
+        # 永久素材不使用去重缓存
+        if not is_permanent and use_cache:
+            # 计算 MD5 去重
+            md5_hash = hashlib.md5(image_data).hexdigest()
+            cache_key = f"wechat:image:{self.app_id}:{md5_hash}"
+            
+            try:
+                from wxai.db.redis import get_redis_client
+                redis = get_redis_client()
+                cached_url = await redis.get(cache_key)
+                if cached_url:
+                    logger.info("Image upload skipped (cache hit)", md5=md5_hash)
+                    return cached_url.decode("utf-8")
+            except Exception as e:
+                logger.warning("Failed to check image cache", error=str(e))
+
         if is_permanent:
             endpoint = "material/add_material"
             params = {"type": "image"}
@@ -168,10 +186,19 @@ class WeChatAPIClient:
 
         data = await self._request("POST", endpoint, params=params, files=files)
 
-        if is_permanent:
-            return data["media_id"]
-        else:
-            return data["url"]
+        result = data["media_id"] if is_permanent else data["url"]
+        
+        # 缓存正文图片 URL
+        if not is_permanent and use_cache:
+            try:
+                from wxai.db.redis import get_redis_client
+                redis = get_redis_client()
+                await redis.setex(cache_key, 86400 * 7, result)  # 缓存 7 天
+                logger.info("Image URL cached", md5=md5_hash, url=result)
+            except Exception as e:
+                logger.warning("Failed to cache image URL", error=str(e))
+
+        return result
 
     async def create_draft(self, articles: list[dict[str, Any]]) -> str:
         """

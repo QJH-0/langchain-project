@@ -1,0 +1,24 @@
+{
+  "name": "refined-blue",
+  "display_name": "精致蓝",
+  "description": "蓝色系精致主题，适合科技类文章",
+  "styles": {
+    "font_size": "15.5px",
+    "line_height": "1.85",
+    "color": "#333333",
+    "heading_color": "#1a73e8",
+    "link_color": "#1a73e8",
+    "code_bg": "#f8f9fa",
+    "quote_border": "#1a73e8",
+    "quote_bg": "#f8f9fa"
+  },
+  "highlights": {
+    "hl_yellow": "background: linear-gradient(180deg, transparent 55%, #fff18a 55%); color: #242832; padding: 0 3px; font-weight: 600;",
+    "hl_blue": "background: #dbe4ff; color: #1e2a8a; padding: 1px 5px; border-radius: 3px; font-weight: 500;",
+    "hl_pink": "background: #ffe0ec; color: #a6115a; padding: 1px 5px; border-radius: 3px; font-weight: 500;",
+    "hl_green": "background: #d7f5e2; color: #167a44; padding: 1px 5px; border-radius: 3px; font-weight: 500;",
+    "em_red": "color: #c43a30; font-weight: 700;",
+    "em_blue": "color: #1a73e8; font-weight: 700;",
+    "em_orange": "color: #ea7c1c; font-weight: 700;"
+  }
+}

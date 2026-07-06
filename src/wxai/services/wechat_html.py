@@ -1,6 +1,8 @@
 """微信 Markdown→HTML 转换服务"""
 
+import json
 import re
+from pathlib import Path
 from typing import Any
 
 import markdown
@@ -10,49 +12,42 @@ from structlog import get_logger
 logger = get_logger(__name__)
 
 
-# 微信主题配置
-WECHAT_THEMES = {
-    "default": {
-        "font_size": "15.5px",
-        "line_height": "1.85",
-        "color": "#3f3f3f",
-        "heading_color": "#2e2e2e",
-        "link_color": "#576b95",
-        "code_bg": "#f6f8fa",
-        "quote_border": "#dfe2e5",
-        "quote_bg": "#f6f8fa",
-    },
-    "refined-blue": {
-        "font_size": "15.5px",
-        "line_height": "1.85",
-        "color": "#333333",
-        "heading_color": "#1a73e8",
-        "link_color": "#1a73e8",
-        "code_bg": "#f8f9fa",
-        "quote_border": "#1a73e8",
-        "quote_bg": "#f8f9fa",
-    },
-    "minimal-mono": {
-        "font_size": "15px",
-        "line_height": "1.8",
-        "color": "#24292e",
-        "heading_color": "#24292e",
-        "link_color": "#0366d6",
-        "code_bg": "#f6f8fa",
-        "quote_border": "#dfe2e5",
-        "quote_bg": "#f6f8fa",
-    },
-    "news-bold": {
-        "font_size": "16px",
-        "line_height": "1.75",
-        "color": "#222222",
-        "heading_color": "#d32f2f",
-        "link_color": "#1976d2",
-        "code_bg": "#f5f5f5",
-        "quote_border": "#d32f2f",
-        "quote_bg": "#fff3e0",
-    },
+# 默认主题配置（降级使用）
+DEFAULT_THEME = {
+    "font_size": "15.5px",
+    "line_height": "1.85",
+    "color": "#3f3f3f",
+    "heading_color": "#2e2e2e",
+    "link_color": "#576b95",
+    "code_bg": "#f6f8fa",
+    "quote_border": "#dfe2e5",
+    "quote_bg": "#f6f8fa",
 }
+
+
+def load_theme_from_file(theme_name: str) -> dict[str, Any]:
+    """
+    从 JSON 文件加载主题配置
+
+    Args:
+        theme_name: 主题名称
+
+    Returns:
+        主题配置字典
+    """
+    try:
+        theme_file = Path(__file__).parent.parent.parent / "assets" / "wechat_themes" / f"{theme_name}.json"
+        if theme_file.exists():
+            with open(theme_file, "r", encoding="utf-8") as f:
+                theme_data = json.load(f)
+            logger.info("Theme loaded from file", theme=theme_name, file=str(theme_file))
+            return theme_data.get("styles", DEFAULT_THEME)
+        else:
+            logger.warning("Theme file not found, using default", theme=theme_name)
+            return DEFAULT_THEME
+    except Exception as e:
+        logger.warning("Failed to load theme file, using default", theme=theme_name, error=str(e))
+        return DEFAULT_THEME
 
 
 class WeChatHTMLConverter:
@@ -65,7 +60,7 @@ class WeChatHTMLConverter:
         Args:
             theme: 主题名称
         """
-        self.theme = WECHAT_THEMES.get(theme, WECHAT_THEMES["default"])
+        self.theme = load_theme_from_file(theme)
         logger.info("WeChatHTMLConverter initialized", theme=theme)
 
     def markdown_to_html(self, markdown_text: str) -> str:

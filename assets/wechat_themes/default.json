@@ -1,0 +1,24 @@
+{
+  "name": "default",
+  "display_name": "默认主题",
+  "description": "简洁大方的默认主题",
+  "styles": {
+    "font_size": "15.5px",
+    "line_height": "1.85",
+    "color": "#3f3f3f",
+    "heading_color": "#2e2e2e",
+    "link_color": "#576b95",
+    "code_bg": "#f6f8fa",
+    "quote_border": "#dfe2e5",
+    "quote_bg": "#f6f8fa"
+  },
+  "highlights": {
+    "hl_yellow": "background: linear-gradient(180deg, transparent 55%, #fff18a 55%); color: #242832; padding: 0 3px; font-weight: 600;",
+    "hl_blue": "background: #dbe4ff; color: #1e2a8a; padding: 1px 5px; border-radius: 3px; font-weight: 500;",
+    "hl_pink": "background: #ffe0ec; color: #a6115a; padding: 1px 5px; border-radius: 3px; font-weight: 500;",
+    "hl_green": "background: #d7f5e2; color: #167a44; padding: 1px 5px; border-radius: 3px; font-weight: 500;",
+    "em_red": "color: #c43a30; font-weight: 700;",
+    "em_blue": "color: #2e5bff; font-weight: 700;",
+    "em_orange": "color: #ea7c1c; font-weight: 700;"
+  }
+}
