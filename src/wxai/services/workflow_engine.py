@@ -2,13 +2,16 @@
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Dict, Optional, TypedDict
 from uuid import uuid4
 
-from langgraph.graph import StateGraph, END
+from langgraph.graph import StateGraph, END, CompiledStateGraph
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.store.postgres import PostgresStore
+from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command, interrupt
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +25,21 @@ from wxai.schemas.workflow import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+# 类型别名
+WorkflowGraph = CompiledStateGraph
+
+
+@dataclass
+class WorkflowDefinition:
+    """工作流定义"""
+    description: str
+    graph_like: Optional[WorkflowGraph] = None
+
+
+# 工作流注册表
+workflows: Dict[str, WorkflowDefinition] = {}
 
 
 # 工作流状态定义
@@ -55,7 +73,8 @@ class WorkflowEngine:
     
     def __init__(self):
         self._checkpointer: Optional[PostgresSaver] = None
-        self._graphs: Dict[str, StateGraph] = {}
+        self._store: Optional[PostgresStore | InMemoryStore] = None
+        self._graphs: Dict[str, WorkflowGraph] = {}
         self._initialized = False
     
     async def initialize(self):
@@ -64,15 +83,20 @@ class WorkflowEngine:
             return
         
         try:
-            # 初始化 PostgreSQL checkpointer
-            if settings.DATABASE_URL.startswith("postgresql"):
+            # 根据配置初始化 checkpointer 和 store
+            if settings.DATABASE_TYPE == DatabaseType.POSTGRES:
                 self._checkpointer = PostgresSaver.from_conn_string(settings.DATABASE_URL)
                 await self._checkpointer.setup()
-                logger.info("PostgreSQL checkpointer initialized")
+                self._store = PostgresStore.from_conn_string(settings.DATABASE_URL)
+                if hasattr(self._store, "setup"):
+                    await self._store.setup()
+                logger.info("PostgreSQL checkpointer and store initialized")
             else:
-                # 降级到 SQLite
-                self._checkpointer = SqliteSaver.from_conn_string("sqlite:///workflow_checkpoints.db")
-                logger.info("SQLite checkpointer initialized (fallback)")
+                # SQLite 模式
+                checkpoint_path = f"sqlite:///{settings.WORKFLOW_CHECKPOINT_DB}"
+                self._checkpointer = SqliteSaver.from_conn_string(checkpoint_path)
+                self._store = InMemoryStore()
+                logger.info(f"SQLite checkpointer and InMemoryStore initialized: {checkpoint_path}")
             
             # 注册预定义工作流
             await self._register_workflows()
@@ -87,11 +111,30 @@ class WorkflowEngine:
     async def _register_workflows(self):
         """注册预定义工作流"""
         # 注册新闻处理工作流
-        self._graphs["news_processing"] = self._create_news_processing_workflow()
+        workflow_graph = self._create_news_processing_workflow()
+        # 设置 checkpointer 和 store
+        workflow_graph.checkpointer = self._checkpointer
+        workflow_graph.store = self._store
+        
+        workflows["news_processing"] = WorkflowDefinition(
+            description="新闻处理工作流：采集 → 处理 → 格式化 → 审核 → 发布",
+            graph_like=workflow_graph
+        )
+        self._graphs["news_processing"] = workflow_graph
         logger.info("Registered news_processing workflow")
         
         # 可以在这里注册更多工作流
         # self._graphs["blog_publishing"] = self._create_blog_publishing_workflow()
+    
+    def get_workflow(self, workflow_id: str) -> WorkflowGraph:
+        """获取工作流图"""
+        if workflow_id not in self._graphs:
+            raise ValueError(f"Workflow '{workflow_id}' not found")
+        return self._graphs[workflow_id]
+    
+    def get_all_workflows(self) -> Dict[str, WorkflowDefinition]:
+        """获取所有工作流定义"""
+        return workflows
     
     def _create_news_processing_workflow(self) -> StateGraph:
         """创建新闻处理工作流"""
@@ -357,6 +400,76 @@ class WorkflowEngine:
             state["failed_nodes"].append("publisher")
             return state
     
+    async def _handle_input(
+        self,
+        input_data: Dict[str, Any],
+        graph: StateGraph,
+        thread_id: str
+    ) -> tuple[Dict[str, Any], Dict[str, Any]]:
+        """
+        处理用户输入并检测是否需要恢复中断
+        
+        Returns:
+            (kwargs, config) 用于工作流调用的参数
+        """
+        config = {
+            "configurable": {
+                "thread_id": thread_id
+            }
+        }
+        
+        # 检查是否存在需要恢复的中断任务
+        try:
+            state = await graph.aget_state(config=config)
+            interrupted_tasks = [
+                task for task in state.tasks if hasattr(task, "interrupts") and task.interrupts
+            ]
+            
+            if interrupted_tasks:
+                # 存在中断，将输入数据作为恢复数据
+                logger.info(f"Resuming from interrupt for thread {thread_id}")
+                kwargs = {
+                    "input": Command(resume=input_data),
+                    "config": config
+                }
+            else:
+                # 不存在中断，正常执行
+                initial_state: WorkflowState = {
+                    "input_data": input_data,
+                    "thread_id": thread_id,
+                    "execution_id": 0,
+                    "current_node": None,
+                    "completed_nodes": [],
+                    "failed_nodes": [],
+                    "intermediate_data": {},
+                    "errors": [],
+                    "output_data": None
+                }
+                kwargs = {
+                    "input": initial_state,
+                    "config": config
+                }
+        except Exception as e:
+            logger.warning(f"Failed to check for interrupts: {e}, proceeding with normal execution")
+            # 降级到正常执行
+            initial_state: WorkflowState = {
+                "input_data": input_data,
+                "thread_id": thread_id,
+                "execution_id": 0,
+                "current_node": None,
+                "completed_nodes": [],
+                "failed_nodes": [],
+                "intermediate_data": {},
+                "errors": [],
+                "output_data": None
+            }
+            kwargs = {
+                "input": initial_state,
+                "config": config
+            }
+        
+        return kwargs, config
+    
     async def trigger_workflow(
         self,
         workflow_type: str,
@@ -378,29 +491,12 @@ class WorkflowEngine:
         if graph is None:
             raise ValueError(f"Workflow type '{workflow_type}' not found")
         
-        # 初始化状态
-        initial_state: WorkflowState = {
-            "input_data": input_data,
-            "thread_id": thread_id,
-            "execution_id": execution_id or 0,
-            "current_node": None,
-            "completed_nodes": [],
-            "failed_nodes": [],
-            "intermediate_data": {},
-            "errors": [],
-            "output_data": None
-        }
-        
-        # 配置
-        config = {
-            "configurable": {
-                "thread_id": thread_id
-            }
-        }
+        # 处理输入并检测中断
+        kwargs, config = await self._handle_input(input_data, graph, thread_id)
         
         try:
             # 执行工作流
-            result = await graph.ainvoke(initial_state, config)
+            result = await graph.ainvoke(**kwargs)
             
             return {
                 "thread_id": thread_id,
@@ -504,6 +600,52 @@ class WorkflowEngine:
                 "thread_id": thread_id,
                 "status": "failed",
                 "error": str(e)
+            }
+    
+    async def stream_workflow(
+        self,
+        workflow_type: str,
+        input_data: Dict[str, Any],
+        thread_id: Optional[str] = None
+    ):
+        """流式执行工作流，返回生成器"""
+        
+        if not self._initialized:
+            await self.initialize()
+        
+        # 生成 thread_id
+        if thread_id is None:
+            thread_id = str(uuid4())
+        
+        # 获取工作流图
+        graph = self._graphs.get(workflow_type)
+        if graph is None:
+            raise ValueError(f"Workflow type '{workflow_type}' not found")
+        
+        # 处理输入并检测中断
+        kwargs, config = await self._handle_input(input_data, graph, thread_id)
+        
+        try:
+            # 流式执行工作流
+            async for event in graph.astream(**kwargs, stream_mode=["updates", "values"]):
+                yield {
+                    "thread_id": thread_id,
+                    "event": event
+                }
+            
+            yield {
+                "thread_id": thread_id,
+                "status": "completed",
+                "done": True
+            }
+        
+        except Exception as e:
+            logger.error(f"Workflow streaming failed: {e}")
+            yield {
+                "thread_id": thread_id,
+                "status": "failed",
+                "error": str(e),
+                "done": True
             }
 
 

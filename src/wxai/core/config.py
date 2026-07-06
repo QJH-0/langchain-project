@@ -1,0 +1,79 @@
+"""应用配置管理"""
+
+from enum import StrEnum
+from typing import Optional
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from dotenv import find_dotenv
+
+
+class DatabaseType(StrEnum):
+    """数据库类型"""
+    SQLITE = "sqlite"
+    POSTGRES = "postgres"
+
+
+class Settings(BaseSettings):
+    """应用配置"""
+    
+    model_config = SettingsConfigDict(
+        env_file=find_dotenv(),
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,
+        extra="ignore",
+    )
+    
+    # 应用配置
+    APP_NAME: str = "WXAI 智能内容平台"
+    APP_VERSION: str = "0.8.0"
+    DEBUG: bool = False
+    
+    # 服务器配置
+    HOST: str = "0.0.0.0"
+    PORT: int = 8000
+    
+    # 数据库配置
+    DATABASE_TYPE: DatabaseType = DatabaseType.POSTGRES
+    DATABASE_URL: str = Field(
+        default="postgresql+asyncpg://user:password@localhost:5432/wxai",
+        description="数据库连接 URL"
+    )
+    
+    # PostgreSQL 配置（当 DATABASE_TYPE=postgres 时使用）
+    POSTGRES_USER: Optional[str] = None
+    POSTGRES_PASSWORD: Optional[SecretStr] = None
+    POSTGRES_HOST: Optional[str] = None
+    POSTGRES_PORT: Optional[int] = None
+    POSTGRES_DB: Optional[str] = None
+    
+    # SQLite 配置（当 DATABASE_TYPE=sqlite 时间使用）
+    SQLITE_DB_PATH: str = "wxai.db"
+    
+    # Redis 配置
+    REDIS_URL: str = "redis://localhost:6379/0"
+    
+    # Elasticsearch 配置
+    ELASTICSEARCH_URL: str = "http://localhost:9200"
+    
+    # MinIO 配置
+    MINIO_ENDPOINT: str = "localhost:9000"
+    MINIO_ACCESS_KEY: str = "minioadmin"
+    MINIO_SECRET_KEY: str = "minioadmin"
+    MINIO_BUCKET: str = "wxai"
+    MINIO_SECURE: bool = False
+    
+    # AI 配置
+    OPENAI_API_KEY: Optional[SecretStr] = None
+    ANTHROPIC_API_KEY: Optional[SecretStr] = None
+    
+    # JWT 配置
+    SECRET_KEY: str = "your-secret-key-change-in-production"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    
+    # 工作流配置
+    WORKFLOW_CHECKPOINT_DB: str = "workflow_checkpoints.db"
+
+
+settings = Settings()
