@@ -1,0 +1,146 @@
+# 任务进度
+
+## Phase 1: 基础架构脚手架（已完成 ✅）
+
+### 已完成任务
+- [x] 创建agent_memory目录结构
+- [x] 创建agent_memory模板文件（context.md, progress.md, bugs.md, changelog.md）
+- [x] 项目结构初始化（src/wxai/目录结构、pyproject.toml、alembic/迁移目录）
+- [x] Docker Compose编排（PostgreSQL 16 + Redis 7 + Elasticsearch 8.19 + MinIO + Flower）
+- [x] 配置管理系统（Pydantic Settings分层配置、.env.example）
+- [x] 数据库连接层（SQLAlchemy 2.0 + asyncpg、连接池配置、Alembic初始化）
+- [x] 核心中间件（CORS、请求ID注入、结构化日志、全局异常处理）
+- [x] 健康检查端点（/health、/ready、/metrics）
+- [x] API响应规范（统一成功/失败响应包装、trace_id传播、Pydantic v2校验）
+- [x] 测试与验证（单元测试、集成测试、健康检查）
+- [x] Git提交（创建feature/phase-1-bootstrap分支、提交代码、打标签）
+
+## Phase 2: 用户认证与权限（已完成 ✅）
+
+### 已完成任务
+- [x] 用户模型（SQLAlchemy 2.0 Mapped语法，bcrypt哈希）
+- [x] JWT认证（Access Token 15min + Refresh Token 7天轮换机制）
+- [x] 注册/登录API（/api/v1/auth/register, /login, /refresh, /logout）
+- [x] RBAC权限模型（Role、Permission、RolePermission关联表）
+- [x] 权限中间件（FastAPI Depends装饰器，支持@require_permissions）
+- [x] 安全加固（登录失败限流、密码强度校验、OAuth2）
+- [x] 用户管理API（CRUD、角色分配、账户启停）
+- [x] 创建数据库迁移文件
+- [x] 测试与验证（单元测试、集成测试、安全测试）
+- [x] Git提交（创建feature/phase-2-auth分支、提交代码、打标签）
+
+## Phase 3: 文件存储服务（已完成 ✅）
+
+### 已完成任务
+- [x] 文件模型（File 模型，包含元数据、哈希、缩略图等字段）
+- [x] 文件 Schema（上传请求、响应、文件详情等 Pydantic 模型）
+- [x] MinIO 存储服务（上传、下载、删除、预签名 URL）
+- [x] 图片处理服务（缩略图生成、格式转换、压缩）
+- [x] 文件服务层（文件去重、类型校验、大小限制）
+- [x] 文件管理 API（上传、删除、下载、列表）
+- [x] 数据库迁移文件（002_add_file_model）
+- [x] 配置文件更新（文件大小限制、允许类型等）
+- [x] 单元测试和集成测试
+- [x] Git提交（创建feature/phase-3-files分支、提交代码）
+
+## Phase 4: 内容管理核心（已完成 ✅）
+
+### 已完成任务
+- [x] 博客模型（Blog、Category、Tag 多对多关系，软删除）
+- [x] 博客 Schema（请求/响应模型）
+- [x] 博客服务层（CRUD、状态管理、阅读时间计算）
+- [x] 博客 API（/api/v1/blogs）
+- [x] 分类和标签管理 API
+- [x] 项目模型（Project，技术栈数组、GitHub/Demo URL 校验）
+- [x] 项目 Schema
+- [x] 项目服务层（CRUD、GitHub URL 校验、星标同步）
+- [x] 项目 API（/api/v1/projects）
+- [x] 页面模型（Page，JSONB 内容存储）
+- [x] 页面 Schema
+- [x] 页面服务层和 API（/api/v1/pages）
+- [x] 数据库迁移文件（003_add_content_models）
+- [x] 单元测试（博客模型、项目模型）
+- [x] 集成测试（内容管理 API）
+- [x] Git提交（创建feature/phase-4-content分支、提交代码）
+
+## Phase 5: 新闻采集引擎（已完成 ✅）
+
+### 已完成任务
+- [x] 添加新闻采集依赖（crawl4ai、playwright、trafilatura、newspaper4k、feedparser）
+- [x] 更新配置文件（爬虫相关配置）
+- [x] 创建数据源模型（NewsSource表）
+- [x] 创建新闻文章模型（NewsArticle表）
+- [x] 创建新闻采集Schema
+- [x] 实现采集引擎（Crawl4AI + Playwright封装）
+- [x] 实现内容清洗（trafilatura/Readability/newspaper4k）
+- [x] 实现结构化输出（标题、正文、作者、时间、图片→Markdown）
+- [x] 实现去重系统（SimHash/MinHash算法）
+- [x] 实现关键词驱动（布尔表达式匹配、BM25评分）
+- [x] 实现反爬策略（User-Agent轮换、请求抖动、代理池配置）
+- [x] 实现采集监控（成功率、延迟、错误记录）
+- [x] 创建新闻采集API路由（/api/v1/news）
+- [x] 创建数据库迁移文件（004_add_news_models）
+- [x] 单元测试（采集引擎、内容清洗、去重、关键词匹配）
+- [x] 集成测试（数据源API、文章API、采集API）
+- [x] Git提交（创建feature/phase-5-news分支、提交代码）
+
+## Phase 6: AI 处理引擎（已完成 ✅）
+
+### 已完成任务
+- [x] 添加 AI 相关依赖（langchain-openai、langchain-anthropic、langchain-google-genai、jinja2）
+- [x] 创建 Prompt 模板模型（PromptTemplate表）
+- [x] 创建 AI 模型配置模型（AIModelConfig表）
+- [x] 创建 AI 任务记录模型（AITask表）
+- [x] 创建对应的 Pydantic Schema
+- [x] 实现 Prompt 模板服务（Jinja2 引擎、渲染、版本管理）
+- [x] 实现多模型路由服务（OpenAI/Claude 统一接口）
+- [x] 实现熔断器机制（Circuit Breaker 模式）
+- [x] 实现模型健康监控
+- [x] 实现速率限制（RPM/TPM 限制）
+- [x] 实现新闻内容生成服务
+- [x] 实现内容审核服务（敏感词库 + AI 双层校验）
+- [x] 创建 AI 处理 API 路由（/api/v1/ai）
+- [x] 更新配置文件（AI 相关配置）
+- [x] 创建数据库迁移文件（005_add_ai_models）
+- [x] 单元测试（Prompt 服务、模型路由、内容审核）
+- [x] Git提交（创建feature/phase-6-ai分支、提交代码）
+
+### 待完成任务（后续阶段）
+- [ ] RAG 检索接口（向量 + BM25 混合）- 移至 Phase 9
+
+## Phase 7: 微信发布 SDK（已完成 ✅）
+
+### 已完成任务
+- [x] 添加微信相关依赖（markdown、apscheduler）
+- [x] 创建微信配置模型（WeChatAccount、WeChatDraft）
+- [x] 创建微信 API 封装服务（AccessToken 管理、API 调用）
+- [x] 创建图片处理服务（压缩、格式转换）
+- [x] 创建 Markdown→HTML 转换服务（支持主题）
+- [x] 创建草稿箱管理服务（CRUD、状态同步）
+- [x] 创建定时发布服务（Redis 队列、cron 解析）
+- [x] 创建 API 路由（/api/v1/wechat）
+- [x] 创建数据库迁移文件（006_add_wechat_models）
+- [x] 单元测试（图片处理、HTML 转换）
+- [x] Git提交（创建feature/phase-7-wechat分支、提交代码）
+
+## Phase 8: 工作流编排引擎（已完成 ✅）
+
+### 已完成任务
+- [x] 添加 LangGraph 相关依赖（langgraph、langgraph-checkpoint-postgres、langgraph-checkpoint-sqlite）
+- [x] 创建工作流数据模型（Workflow、WorkflowExecution、WorkflowNodeExecution）
+- [x] 创建工作流 Schema（请求/响应模型）
+- [x] 实现 LangGraph 骨架和状态持久化（PostgresSaver）
+- [x] 实现新闻处理工作流（Planner → Crawler → Processor → Formatter → Reviewer → Publisher）
+- [x] 实现节点重试机制（指数退避，最多3次）
+- [x] 实现人工审核节点（Human-in-the-loop）
+- [x] 创建工作流 API 路由（/api/v1/workflows）
+- [x] 实现 DAG 可视化（Mermaid 格式导出）
+- [x] 实现工作流模板系统
+- [x] 创建数据库迁移文件（007_add_workflow_models）
+- [x] 更新模型导入和 API 路由注册
+- [x] 编写单元测试（test_workflow_engine.py）
+- [x] 编写集成测试（test_workflow_api.py）
+- [x] 更新 agent_memory 文档（context.md、progress.md）
+
+## 其他阶段
+- Phase 9-13: 尚未开始

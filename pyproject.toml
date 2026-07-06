@@ -1,0 +1,149 @@
+[project]
+name = "wxai"
+version = "0.1.0"
+description = "WXAI 智能内容平台 - 基于 LangGraph 的多代理新闻聚合系统"
+authors = [
+    {name = "WXAI Team"}
+]
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    # Web Framework
+    "fastapi>=0.104.0",
+    "uvicorn[standard]>=0.24.0",
+    "python-multipart>=0.0.6",
+    
+    # Database
+    "sqlalchemy[asyncio]>=2.0.23",
+    "asyncpg>=0.29.0",
+    "alembic>=1.13.0",
+    
+    # Cache
+    "redis>=5.0.1",
+    "hiredis>=2.2.3",
+    
+    # Search
+    "elasticsearch>=8.11.0",
+    
+    # Object Storage
+    "minio>=7.2.0",
+    
+    # AI Framework
+    "langchain>=0.1.0",
+    "langgraph>=0.2.0",
+    "langchain-openai>=0.0.5",
+    "langchain-anthropic>=0.0.5",
+    "langchain-google-genai>=0.0.5",
+    "langchain-community>=0.0.10",
+    "langgraph-checkpoint-postgres>=1.0.0",
+    "langgraph-checkpoint-sqlite>=1.0.0",
+    "jinja2>=3.1.2",
+    
+    # Task Queue
+    "celery>=5.3.4",
+    "flower>=2.0.1",
+    
+    # Configuration
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.1.0",
+    "python-dotenv>=1.0.0",
+    
+    # Logging
+    "structlog>=23.2.0",
+    
+    # Security
+    "python-jose[cryptography]>=3.3.0",
+    "passlib[bcrypt]>=1.7.4",
+    "python-multipart>=0.0.6",
+    
+    # Utilities
+    "httpx>=0.25.2",
+    "aiofiles>=23.2.1",
+    "pillow>=10.1.0",
+    
+    # Web Crawling
+    "crawl4ai>=0.2.0",
+    "playwright>=1.40.0",
+    "trafilatura>=1.6.0",
+    "newspaper4k>=0.9.0",
+    "beautifulsoup4>=4.12.0",
+    "lxml>=4.9.0",
+    "readability-lxml>=0.8.1",
+    "feedparser>=6.0.10",
+    
+    # WeChat Publishing
+    "markdown>=3.5.0",
+    "apscheduler>=3.10.0",
+    
+    # Monitoring
+    "prometheus-client>=0.19.0",
+    "opentelemetry-api>=1.21.0",
+    "opentelemetry-sdk>=1.21.0",
+    "opentelemetry-instrumentation-fastapi>=0.42b0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.3",
+    "pytest-cov>=4.1.0",
+    "pytest-asyncio>=0.21.1",
+    "pytest-mock>=3.12.0",
+    "ruff>=0.1.8",
+    "mypy>=1.7.1",
+    "black>=23.12.1",
+    "pre-commit>=3.6.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+select = ["E", "F", "I", "N", "W", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.isort]
+known-first-party = ["wxai"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+follow_imports = "normal"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --cov=src/wxai --cov-report=term-missing --cov-report=html"
+
+[tool.coverage.run]
+source = ["src/wxai"]
+omit = [
+    "*/tests/*",
+    "*/__pycache__/*",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "@abstractmethod",
+]
