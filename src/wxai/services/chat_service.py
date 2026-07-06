@@ -28,6 +28,18 @@ class QuotaManager:
 
     def __init__(self, redis_client):
         self.redis = redis_client
+        self._redis_available = True
+
+    async def check_redis_available(self) -> bool:
+        """检查Redis是否可用"""
+        try:
+            await self.redis.ping()
+            self._redis_available = True
+            return True
+        except Exception as e:
+            logger.warning("Redis not available", error=str(e))
+            self._redis_available = False
+            return False
 
     async def get_daily_quota(self, user_id: str, role: str) -> int:
         """获取用户每日额度"""
@@ -41,21 +53,39 @@ class QuotaManager:
 
     async def get_daily_usage(self, user_id: str) -> int:
         """获取用户今日使用量"""
-        today = datetime.utcnow().strftime("%Y-%m-%d")
-        key = f"quota:{user_id}:{today}"
-        usage = await self.redis.get(key)
-        return int(usage) if usage else 0
+        if not await self.check_redis_available():
+            # Redis不可用时返回0，允许用户继续使用
+            logger.warning("Redis unavailable, returning 0 usage")
+            return 0
+        
+        try:
+            today = datetime.utcnow().strftime("%Y-%m-%d")
+            key = f"quota:{user_id}:{today}"
+            usage = await self.redis.get(key)
+            return int(usage) if usage else 0
+        except Exception as e:
+            logger.error("Failed to get daily usage", error=str(e))
+            return 0
 
     async def increment_usage(self, user_id: str, tokens: int = 1) -> int:
         """增加使用量"""
-        today = datetime.utcnow().strftime("%Y-%m-%d")
-        key = f"quota:{user_id}:{today}"
-        new_usage = await self.redis.incrby(key, tokens)
-        # 设置过期时间到明天UTC 0点
-        tomorrow = (datetime.utcnow() + timedelta(days=1)).replace(hour=0, minute=0, second=0)
-        ttl = int((tomorrow - datetime.utcnow()).total_seconds())
-        await self.redis.expire(key, ttl)
-        return new_usage
+        if not await self.check_redis_available():
+            # Redis不可时返回模拟值
+            logger.warning("Redis unavailable, skipping increment")
+            return 0
+        
+        try:
+            today = datetime.utcnow().strftime("%Y-%m-%d")
+            key = f"quota:{user_id}:{today}"
+            new_usage = await self.redis.incrby(key, tokens)
+            # 设置过期时间到明天UTC 0点
+            tomorrow = (datetime.utcnow() + timedelta(days=1)).replace(hour=0, minute=0, second=0)
+            ttl = int((tomorrow - datetime.utcnow()).total_seconds())
+            await self.redis.expire(key, ttl)
+            return new_usage
+        except Exception as e:
+            logger.error("Failed to increment usage", error=str(e))
+            return 0
 
     async def check_quota(self, user_id: str, role: str, tokens: int = 1) -> bool:
         """检查额度是否足够"""
@@ -223,6 +253,14 @@ class ChatService:
         chat_request: ChatRequest
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """流式聊天"""
+        # 内容安全检查
+        if await self._check_unsafe_content(chat_request.message):
+            yield {
+                "type": "error",
+                "error": "输入内容包含不当信息，请重新输入"
+            }
+            return
+        
         # 检查额度
         if user_id:
             has_quota = await self.quota_manager.check_quota(user_id, user_role)
@@ -335,3 +373,19 @@ class ChatService:
             "last_message_at": session.last_message_at.isoformat() if session.last_message_at else None,
             "messages_count": len(messages)
         }
+
+    async def _check_unsafe_content(self, content: str) -> bool:
+        """检查内容是否包含不当信息"""
+        # 简单的关键词过滤（实际应该使用Phase 6的内容审核服务）
+        unsafe_keywords = [
+            "暴力", "恐怖", "色情", "赌博", "毒品", 
+            "自杀", "自残", "诈骗", "黑客", "攻击"
+        ]
+        
+        content_lower = content.lower()
+        for keyword in unsafe_keywords:
+            if keyword in content_lower:
+                logger.warning("Unsafe content detected", keyword=keyword)
+                return True
+        
+        return False

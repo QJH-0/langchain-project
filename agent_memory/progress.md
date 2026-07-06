@@ -142,5 +142,25 @@
 - [x] 编写集成测试（test_workflow_api.py）
 - [x] 更新 agent_memory 文档（context.md、progress.md）
 
+## Phase 9: 搜索与 AI 对话（已完成 ✅）
+
+### 已完成任务
+- [x] 添加搜索相关依赖（elasticsearch、sentence-transformers、numpy）
+- [x] 创建搜索相关数据模型（SearchSession、ChatMessage、SearchIndex、SearchSuggestion）
+- [x] 创建搜索 Schema（请求/响应模型）
+- [x] 实现 ES 索引管理（博客/项目/新闻索引定义，BM25 + dense_vector 混合）
+- [x] 实现全文搜索服务（关键词高亮、分类筛选、时间范围、排序、分页）
+- [x] 实现向量搜索服务（嵌入模型、cosine similarity、相似度阈值）
+- [x] 实现 RRF 融合排序（Reciprocal Rank Fusion）
+- [x] 实现搜索建议服务（edge_ngram 前缀匹配、热门搜索）
+- [x] 实现 AI 对话服务（流式 SSE、RAG 检索、多轮上下文）
+- [x] 实现会话管理服务（CRUD、消息历史、软删除、Token 统计）
+- [x] 实现额度管理服务（Redis 计数器、按角色配额、UTC 0 点重置）
+- [x] 创建搜索 API 路由（/api/v1/search、/api/v1/chat）
+- [x] 创建数据库迁移文件（008_add_search_models）
+- [x] 更新配置文件（搜索相关配置）
+- [x] 编写单元测试和集成测试
+- [x] Git 提交（创建 feature/phase-9-search 分支）
+
 ## 其他阶段
-- Phase 9-13: 尚未开始
+- Phase 10-13: 尚未开始

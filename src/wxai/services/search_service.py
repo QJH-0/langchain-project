@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import List, Dict, Any, Optional, Tuple
 from elasticsearch import AsyncElasticsearch
 from elasticsearch.helpers import async_bulk
+from elasticsearch.exceptions import ConnectionError, TransportError
 import numpy as np
 from sentence_transformers import SentenceTransformer
 import structlog
@@ -12,6 +13,40 @@ import structlog
 from wxai.core.config import settings
 
 logger = structlog.get_logger(__name__)
+
+
+def retry_on_es_error(max_retries: int = 3, backoff_factor: float = 1.0):
+    """ES操作重试装饰器"""
+    def decorator(func):
+        async def wrapper(*args, **kwargs):
+            last_error = None
+            for attempt in range(max_retries):
+                try:
+                    return await func(*args, **kwargs)
+                except (ConnectionError, TransportError) as e:
+                    last_error = e
+                    if attempt < max_retries - 1:
+                        wait_time = backoff_factor * (2 ** attempt)
+                        logger.warning(
+                            "ES operation failed, retrying",
+                            function=func.__name__,
+                            attempt=attempt + 1,
+                            max_retries=max_retries,
+                            wait_time=wait_time,
+                            error=str(e)
+                        )
+                        await asyncio.sleep(wait_time)
+                    else:
+                        logger.error(
+                            "ES operation failed after retries",
+                            function=func.__name__,
+                            max_retries=max_retries,
+                            error=str(e)
+                        )
+                        raise
+            raise last_error
+        return wrapper
+    return decorator
 
 
 class ElasticsearchService:

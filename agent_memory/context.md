@@ -38,9 +38,9 @@ langchain-project/
 6. **文档同步**: 代码变更时同步更新相关文档
 
 ## 当前开发阶段
-- **阶段**: Phase 8 - 工作流编排引擎
+- **阶段**: Phase 9 - 搜索与 AI 对话
 - **状态**: 已完成 ✅
-- **目标**: 实现 LangGraph 工作流引擎、状态持久化、DAG 可视化
+- **目标**: 实现搜索服务、AI对话、会话管理、额度管理
 
 ## 已完成阶段
 - Phase 1: 基础架构脚手架 ✅
@@ -51,9 +51,9 @@ langchain-project/
 - Phase 6: AI 处理引擎 ✅
 - Phase 7: 微信发布 SDK ✅
 - Phase 8: 工作流编排引擎 ✅
+- Phase 9: 搜索与 AI 对话 ✅
 
 ## 待完成阶段
-- Phase 9: 搜索与 AI 对话
 - Phase 10: MCP 集成层
 - Phase 11: 前台前端
 - Phase 12: 后台管理前端
