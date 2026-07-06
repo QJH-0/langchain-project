@@ -11,6 +11,7 @@ from wxai.models.user import User
 from wxai.models.prompt import PromptTemplate
 from wxai.models.ai_model import AIModelConfig
 from wxai.models.ai_task import AITask, TaskStatus
+from wxai.models.wechat import DraftStatus, WeChatAccount, WeChatDraft
 
 __all__ = [
     "User",
@@ -29,4 +30,7 @@ __all__ = [
     "AIModelConfig",
     "AITask",
     "TaskStatus",
+    "WeChatAccount",
+    "WeChatDraft",
+    "DraftStatus",
 ]

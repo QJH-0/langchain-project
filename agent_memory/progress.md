@@ -108,5 +108,20 @@
 ### 待完成任务（后续阶段）
 - [ ] RAG 检索接口（向量 + BM25 混合）- 移至 Phase 9
 
+## Phase 7: 微信发布 SDK（已完成 ✅）
+
+### 已完成任务
+- [x] 添加微信相关依赖（markdown、apscheduler）
+- [x] 创建微信配置模型（WeChatAccount、WeChatDraft）
+- [x] 创建微信 API 封装服务（AccessToken 管理、API 调用）
+- [x] 创建图片处理服务（压缩、格式转换）
+- [x] 创建 Markdown→HTML 转换服务（支持主题）
+- [x] 创建草稿箱管理服务（CRUD、状态同步）
+- [x] 创建定时发布服务（Redis 队列、cron 解析）
+- [x] 创建 API 路由（/api/v1/wechat）
+- [x] 创建数据库迁移文件（006_add_wechat_models）
+- [x] 单元测试（图片处理、HTML 转换）
+- [x] Git提交（创建feature/phase-7-wechat分支、提交代码）
+
 ## 其他阶段
 - Phase 7-13: 尚未开始

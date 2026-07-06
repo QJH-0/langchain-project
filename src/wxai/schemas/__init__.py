@@ -86,6 +86,18 @@ from wxai.schemas.ai_task import (
     ContentModerationResponse,
     TaskStatusEnum,
 )
+from wxai.schemas.wechat import (
+    WeChatAccountCreate,
+    WeChatAccountUpdate,
+    WeChatAccountResponse,
+    WeChatDraftCreate,
+    WeChatDraftUpdate,
+    WeChatDraftResponse,
+    WeChatDraftListResponse,
+    WeChatPublishRequest,
+    WeChatScheduleRequest,
+    WeChatSyncRequest,
+)
 
 __all__ = [
     "HealthCheckResponse",
@@ -157,4 +169,14 @@ __all__ = [
     "ContentModerationRequest",
     "ContentModerationResponse",
     "TaskStatusEnum",
+    "WeChatAccountCreate",
+    "WeChatAccountUpdate",
+    "WeChatAccountResponse",
+    "WeChatDraftCreate",
+    "WeChatDraftUpdate",
+    "WeChatDraftResponse",
+    "WeChatDraftListResponse",
+    "WeChatPublishRequest",
+    "WeChatScheduleRequest",
+    "WeChatSyncRequest",
 ]
