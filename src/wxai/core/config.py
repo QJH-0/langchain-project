@@ -56,6 +56,14 @@ class Settings(BaseSettings):
     # Elasticsearch 配置
     ELASTICSEARCH_URL: str = "http://localhost:9200"
     
+    # 搜索配置
+    EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    SEARCH_DEFAULT_PAGE_SIZE: int = 10
+    SEARCH_MAX_PAGE_SIZE: int = 100
+    VECTOR_SEARCH_K: int = 20
+    VECTOR_MIN_SCORE: float = 0.7
+    RRF_K: int = 60
+    
     # MinIO 配置
     MINIO_ENDPOINT: str = "localhost:9000"
     MINIO_ACCESS_KEY: str = "minioadmin"

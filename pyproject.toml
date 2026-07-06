@@ -24,6 +24,8 @@ dependencies = [
     
     # Search
     "elasticsearch>=8.11.0",
+    "sentence-transformers>=2.2.0",
+    "numpy>=1.24.0",
     
     # Object Storage
     "minio>=7.2.0",
