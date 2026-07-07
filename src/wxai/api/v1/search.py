@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 import structlog
 
-from wxai.core.config import settings
+from wxai.core.config import settings, get_redis_client
 from wxai.db.session import async_session
 from wxai.schemas.search import (
     SearchRequest,
@@ -167,10 +167,8 @@ async def chat_stream(
     async def generate():
         try:
             async with async_session() as db:
-                # 获取Redis客户端（这里简化，实际应该从依赖注入）
-                from wxai.core.config import settings
-                import redis.asyncio as redis
-                redis_client = redis.from_url(settings.REDIS_URL)
+                # 使用全局 Redis 连接池
+                redis_client = await get_redis_client()
                 
                 chat_service = ChatService(db, redis_client)
                 
@@ -179,8 +177,6 @@ async def chat_stream(
                 
                 async for chunk in chat_service.chat_stream(user_id, user_role, request):
                     yield f"data: {chunk.json()}\n\n"
-                
-                await redis_client.close()
                 
         except Exception as e:
             logger.error("Chat stream failed", error=str(e))

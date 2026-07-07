@@ -14,6 +14,8 @@ from wxai.models.ai_task import AITask, TaskStatus
 from wxai.models.wechat import DraftStatus, WeChatAccount, WeChatDraft
 from wxai.models.workflow import Workflow, WorkflowExecution, WorkflowNodeExecution
 from wxai.models.search import SearchSession, ChatMessage, SearchIndex, SearchSuggestion
+from wxai.models.mcp import MCPServerConfig, MCPToolRegistration, MCPToolCallLog, TransportType, ServerStatus, AuthType
+from wxai.models.quota import QuotaUsage
 
 __all__ = [
     "User",
@@ -42,4 +44,11 @@ __all__ = [
     "ChatMessage",
     "SearchIndex",
     "SearchSuggestion",
+    "MCPServerConfig",
+    "MCPToolRegistration",
+    "MCPToolCallLog",
+    "TransportType",
+    "ServerStatus",
+    "AuthType",
+    "QuotaUsage",
 ]

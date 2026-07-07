@@ -3,7 +3,7 @@
 import asyncio
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import List, Dict, Any, Optional, AsyncGenerator
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, desc, func
@@ -11,6 +11,7 @@ from sqlalchemy.orm import selectinload
 import structlog
 
 from wxai.models.search import SearchSession, ChatMessage
+from wxai.models.quota import QuotaUsage
 from wxai.schemas.search import (
     ChatSessionCreate,
     ChatSessionUpdate,
@@ -18,16 +19,21 @@ from wxai.schemas.search import (
     ChatRequest,
 )
 from wxai.services.search_service import es_service
+from wxai.services.ai_service import ai_service
 from wxai.core.config import settings
 
 logger = structlog.get_logger(__name__)
 
+# 使用 UTC 时间
+utc_now = lambda: datetime.now(timezone.utc)
+
 
 class QuotaManager:
-    """额度管理器"""
+    """额度管理器 - Redis 缓存 + 数据库持久化"""
 
-    def __init__(self, redis_client):
+    def __init__(self, redis_client, db: AsyncSession):
         self.redis = redis_client
+        self.db = db
         self._redis_available = True
 
     async def check_redis_available(self) -> bool:
@@ -53,39 +59,96 @@ class QuotaManager:
 
     async def get_daily_usage(self, user_id: str) -> int:
         """获取用户今日使用量"""
-        if not await self.check_redis_available():
-            # Redis不可用时返回0，允许用户继续使用
-            logger.warning("Redis unavailable, returning 0 usage")
-            return 0
+        today = utc_now().date()
         
+        # 先尝试从 Redis 获取
+        if await self.check_redis_available():
+            try:
+                today_str = today.strftime("%Y-%m-%d")
+                key = f"quota:{user_id}:{today_str}"
+                usage = await self.redis.get(key)
+                if usage:
+                    return int(usage)
+            except Exception as e:
+                logger.warning("Failed to get usage from Redis", error=str(e))
+
+        # Redis 不可用或未命中，从数据库获取
         try:
-            today = datetime.utcnow().strftime("%Y-%m-%d")
-            key = f"quota:{user_id}:{today}"
-            usage = await self.redis.get(key)
-            return int(usage) if usage else 0
+            result = await self.db.execute(
+                select(func.sum(QuotaUsage.tokens_used)).where(
+                    and_(
+                        QuotaUsage.user_id == user_id,
+                        QuotaUsage.usage_date == today
+                    )
+                )
+            )
+            total = result.scalar() or 0
+            
+            # 回写 Redis
+            if await self.check_redis_available():
+                try:
+                    today_str = today.strftime("%Y-%m-%d")
+                    key = f"quota:{user_id}:{today_str}"
+                    await self.redis.set(key, total, ex=86400)  # 缓存 24 小时
+                except Exception as e:
+                    logger.warning("Failed to cache usage to Redis", error=str(e))
+            
+            return total
         except Exception as e:
-            logger.error("Failed to get daily usage", error=str(e))
+            logger.error("Failed to get daily usage from database", error=str(e))
             return 0
 
-    async def increment_usage(self, user_id: str, tokens: int = 1) -> int:
+    async def increment_usage(self, user_id: str, role: str, tokens: int = 1) -> int:
         """增加使用量"""
-        if not await self.check_redis_available():
-            # Redis不可时返回模拟值
-            logger.warning("Redis unavailable, skipping increment")
-            return 0
+        today = utc_now().date()
+        today_str = today.strftime("%Y-%m-%d")
         
+        # 先更新 Redis
+        if await self.check_redis_available():
+            try:
+                key = f"quota:{user_id}:{today_str}"
+                new_usage = await self.redis.incrby(key, tokens)
+                # 设置过期时间到明天 UTC 0 点
+                tomorrow = (utc_now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+                ttl = int((tomorrow - utc_now()).total_seconds())
+                await self.redis.expire(key, ttl)
+            except Exception as e:
+                logger.warning("Failed to increment usage in Redis", error=str(e))
+        
+        # 异步更新数据库
         try:
-            today = datetime.utcnow().strftime("%Y-%m-%d")
-            key = f"quota:{user_id}:{today}"
-            new_usage = await self.redis.incrby(key, tokens)
-            # 设置过期时间到明天UTC 0点
-            tomorrow = (datetime.utcnow() + timedelta(days=1)).replace(hour=0, minute=0, second=0)
-            ttl = int((tomorrow - datetime.utcnow()).total_seconds())
-            await self.redis.expire(key, ttl)
-            return new_usage
+            # 查找今日记录
+            result = await self.db.execute(
+                select(QuotaUsage).where(
+                    and_(
+                        QuotaUsage.user_id == user_id,
+                        QuotaUsage.usage_date == today
+                    )
+                )
+            )
+            quota_record = result.scalar_one_or_none()
+            
+            if quota_record:
+                quota_record.tokens_used += tokens
+                quota_record.request_count += 1
+                quota_record.updated_at = utc_now()
+            else:
+                quota_record = QuotaUsage(
+                    user_id=user_id,
+                    role=role,
+                    tokens_used=tokens,
+                    request_count=1,
+                    usage_date=today
+                )
+                self.db.add(quota_record)
+            
+            await self.db.commit()
         except Exception as e:
-            logger.error("Failed to increment usage", error=str(e))
-            return 0
+            logger.error("Failed to increment usage in database", error=str(e))
+            await self.db.rollback()
+        
+        # 返回当前使用量
+        return await self.get_daily_usage(user_id)
 
     async def check_quota(self, user_id: str, role: str, tokens: int = 1) -> bool:
         """检查额度是否足够"""
@@ -100,7 +163,7 @@ class ChatService:
     def __init__(self, db: AsyncSession, redis_client):
         self.db = db
         self.redis = redis_client
-        self.quota_manager = QuotaManager(redis_client)
+        self.quota_manager = QuotaManager(redis_client, db)
 
     async def create_session(
         self,
@@ -141,17 +204,18 @@ class ChatService:
         page_size: int = 20
     ) -> tuple[List[SearchSession], int]:
         """列出聊天会话"""
-        query = select(SearchSession).where(SearchSession.is_deleted == False)
-        
+        # 构建基础查询条件
+        conditions = [SearchSession.is_deleted == False]
         if user_id:
-            query = query.where(SearchSession.user_id == user_id)
+            conditions.append(SearchSession.user_id == user_id)
 
-        # 获取总数
-        count_query = select(func.count()).select_from(query.subquery())
+        # 获取总数（使用独立的 count 查询）
+        count_query = select(func.count()).select_from(SearchSession).where(*conditions)
         total_result = await self.db.execute(count_query)
         total = total_result.scalar()
 
         # 获取分页数据
+        query = select(SearchSession).where(*conditions)
         query = query.order_by(desc(SearchSession.last_message_at))
         query = query.offset((page - 1) * page_size).limit(page_size)
         result = await self.db.execute(query)
@@ -174,7 +238,7 @@ class ChatService:
         if session_data.is_active is not None:
             session.is_active = session_data.is_active
 
-        session.updated_at = datetime.utcnow()
+        session.updated_at = utc_now()
         await self.db.commit()
         await self.db.refresh(session)
         return session
@@ -187,7 +251,7 @@ class ChatService:
 
         session.is_deleted = True
         session.is_active = False
-        session.updated_at = datetime.utcnow()
+        session.updated_at = utc_now()
         await self.db.commit()
         logger.info("Chat session deleted", session_id=session_id)
         return True
@@ -213,7 +277,7 @@ class ChatService:
             prompt_tokens=token_usage.get("prompt_tokens") if token_usage else None,
             completion_tokens=token_usage.get("completion_tokens") if token_usage else None,
             total_tokens=token_usage.get("total_tokens") if token_usage else None,
-            created_at=datetime.utcnow()
+            created_at=utc_now()
         )
         self.db.add(message)
 
@@ -221,8 +285,8 @@ class ChatService:
         session.total_messages += 1
         if token_usage:
             session.total_tokens += token_usage.get("total_tokens", 0)
-        session.last_message_at = datetime.utcnow()
-        session.updated_at = datetime.utcnow()
+        session.last_message_at = utc_now()
+        session.updated_at = utc_now()
 
         await self.db.commit()
         await self.db.refresh(message)
@@ -254,13 +318,14 @@ class ChatService:
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """流式聊天"""
         # 内容安全检查
-        if await self._check_unsafe_content(chat_request.message):
+        moderation_result = await ai_service.moderate_content(chat_request.message)
+        if not moderation_result["is_safe"]:
             yield {
                 "type": "error",
-                "error": "输入内容包含不当信息，请重新输入"
+                "error": f"输入内容包含不当信息: {', '.join(moderation_result['categories'])}"
             }
             return
-        
+
         # 检查额度
         if user_id:
             has_quota = await self.quota_manager.check_quota(user_id, user_role)
@@ -275,7 +340,7 @@ class ChatService:
         session = None
         if chat_request.session_id:
             session = await self.get_session(chat_request.session_id)
-        
+
         if not session:
             session = await self.create_session(
                 user_id,
@@ -317,29 +382,37 @@ class ChatService:
             for msg in messages
         ]
 
-        # 这里应该调用AI服务生成回复
-        # 由于AI服务在Phase 6已实现，这里简化处理
-        # 实际应该调用 langchain 服务
-        
-        # 模拟流式输出
-        response_text = "这是一个模拟的AI回复。在实际实现中，这里应该调用Phase 6的AI服务。"
-        
-        # 分块发送
-        for i in range(0, len(response_text), 10):
-            chunk = response_text[i:i+10]
+        # 调用 AI 服务生成回复
+        response_text = ""
+        token_usage = None
+
+        try:
+            async for chunk in ai_service.chat(
+                messages=history,
+                model=chat_request.model,
+                stream=chat_request.stream
+            ):
+                if chunk["type"] == "content":
+                    response_text += chunk["content"]
+                    yield chunk
+                elif chunk["type"] == "token_usage":
+                    token_usage = chunk["token_usage"]
+        except Exception as e:
+            logger.error("AI chat failed", error=str(e))
             yield {
-                "type": "content",
-                "content": chunk
+                "type": "error",
+                "error": f"AI 服务调用失败: {str(e)}"
             }
-            await asyncio.sleep(0.05)  # 模拟流式延迟
+            return
 
         # 添加助手消息
-        token_usage = {
-            "prompt_tokens": len(chat_request.message),
-            "completion_tokens": len(response_text),
-            "total_tokens": len(chat_request.message) + len(response_text)
-        }
-        
+        if not token_usage:
+            token_usage = {
+                "prompt_tokens": len(chat_request.message),
+                "completion_tokens": len(response_text),
+                "total_tokens": len(chat_request.message) + len(response_text)
+            }
+
         await self.add_message(
             session.session_id,
             ChatMessageCreate(role="assistant", content=response_text),
@@ -373,19 +446,3 @@ class ChatService:
             "last_message_at": session.last_message_at.isoformat() if session.last_message_at else None,
             "messages_count": len(messages)
         }
-
-    async def _check_unsafe_content(self, content: str) -> bool:
-        """检查内容是否包含不当信息"""
-        # 简单的关键词过滤（实际应该使用Phase 6的内容审核服务）
-        unsafe_keywords = [
-            "暴力", "恐怖", "色情", "赌博", "毒品", 
-            "自杀", "自残", "诈骗", "黑客", "攻击"
-        ]
-        
-        content_lower = content.lower()
-        for keyword in unsafe_keywords:
-            if keyword in content_lower:
-                logger.warning("Unsafe content detected", keyword=keyword)
-                return True
-        
-        return False

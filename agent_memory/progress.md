@@ -161,6 +161,39 @@
 - [x] 更新配置文件（搜索相关配置）
 - [x] 编写单元测试和集成测试
 - [x] Git 提交（创建 feature/phase-9-search 分支）
+- [x] 代码审查（根据 references 代码审查）
+- [x] 修复高优先级问题（ES重试、Redis降级、内容安全检查）
+- [x] 集成 LangChain 实现 AI 服务（OpenAI、Anthropic）
+- [x] 使用 AI 模型进行内容审核（替代关键词过滤）
+- [x] 使用 LangGraph 编排对话流程（安全检查、搜索、对话节点）
+- [x] 添加数据库持久化层到额度管理（Redis 缓存 + 数据库）
+- [x] 实现对话上下文压缩策略（消息数量和 token 限制）
+- [x] 创建 RAG 对话服务（rag_chat_service.py）
+- [x] 创建额度使用记录模型（QuotaUsage）
+- [x] 创建额度表迁移（011_add_quota_usage）
+- [x] 更新单元测试适配新实现
+
+## Phase 10: MCP 集成层（已完成 ✅）
+
+### 已完成任务
+- [x] 创建 MCP 相关数据模型（MCPServerConfig、MCPToolRegistration、MCPToolCallLog）
+- [x] 创建数据库迁移文件（009_add_mcp_models）
+- [x] 实现 MCP Client（支持 StdIO 和 Streamable HTTP 传输）
+- [x] 实现工具注册服务（自动发现、缓存、健康检查）
+- [x] 实现工具调用服务（超时控制、参数校验、结果格式化）
+- [x] 实现 Server 管理服务（CRUD、状态监控、自动重连）
+- [x] 实现内置 MCP Server（天气查询、股票数据示例）
+- [x] 实现调用日志服务（参数、结果、耗时、错误记录）
+- [x] 创建 MCP 相关 API 端点（/api/v1/mcp）
+- [x] 实现 FastAPI-MCP 集成（将平台 API 暴露为 MCP Tools）
+- [x] 编写 MCP 相关单元测试（test_mcp_client.py、test_mcp_server_manager.py）
+- [x] 更新模型导入和 API 路由注册
+- [x] 代码审查和修复（使用 langchain-mcp-adapters 标准库）
+- [x] 添加认证信息字段（auth_type、auth_config）
+- [x] 重构 MCP Client 使用标准 Connection 配置
+- [x] 改进健康检查逻辑和错误处理
+- [x] 更新单元测试适配新实现
+- [x] Git 提交（创建 feature/phase-10-mcp 分支）
 
 ## 其他阶段
-- Phase 10-13: 尚未开始
+- Phase 11-13: 尚未开始

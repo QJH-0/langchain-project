@@ -23,9 +23,9 @@ def mock_db():
 
 
 @pytest.mark.asyncio
-async def test_quota_manager_get_daily_quota(mock_redis):
+async def test_quota_manager_get_daily_quota(mock_redis, mock_db):
     """测试获取每日额度"""
-    quota_manager = QuotaManager(mock_redis)
+    quota_manager = QuotaManager(mock_redis, mock_db)
     
     quota = await quota_manager.get_daily_quota("user123", "user")
     assert quota == 1000
@@ -35,11 +35,11 @@ async def test_quota_manager_get_daily_quota(mock_redis):
 
 
 @pytest.mark.asyncio
-async def test_quota_manager_get_daily_usage(mock_redis):
+async def test_quota_manager_get_daily_usage(mock_redis, mock_db):
     """测试获取每日使用量"""
     mock_redis.get.return_value = "500"
     
-    quota_manager = QuotaManager(mock_redis)
+    quota_manager = QuotaManager(mock_redis, mock_db)
     usage = await quota_manager.get_daily_usage("user123")
     
     assert usage == 500
@@ -47,13 +47,16 @@ async def test_quota_manager_get_daily_usage(mock_redis):
 
 
 @pytest.mark.asyncio
-async def test_quota_manager_increment_usage(mock_redis):
+async def test_quota_manager_increment_usage(mock_redis, mock_db):
     """测试增加使用量"""
     mock_redis.incrby.return_value = 501
     mock_redis.expire.return_value = True
+    mock_db.execute.return_value = AsyncMock(scalar_one_or_none=AsyncMock(return_value=None))
+    mock_db.add = MagicMock()
+    mock_db.commit = AsyncMock()
     
-    quota_manager = QuotaManager(mock_redis)
-    new_usage = await quota_manager.increment_usage("user123", 1)
+    quota_manager = QuotaManager(mock_redis, mock_db)
+    new_usage = await quota_manager.increment_usage("user123", "user", 1)
     
     assert new_usage == 501
     mock_redis.incrby.assert_called_once()
@@ -61,22 +64,22 @@ async def test_quota_manager_increment_usage(mock_redis):
 
 
 @pytest.mark.asyncio
-async def test_quota_manager_check_quota(mock_redis):
+async def test_quota_manager_check_quota(mock_redis, mock_db):
     """测试检查额度"""
     mock_redis.get.return_value = "500"
     
-    quota_manager = QuotaManager(mock_redis)
+    quota_manager = QuotaManager(mock_redis, mock_db)
     has_quota = await quota_manager.check_quota("user123", "user", 100)
     
     assert has_quota is True  # 500 + 100 < 1000
 
 
 @pytest.mark.asyncio
-async def test_quota_manager_check_quota_exceeded(mock_redis):
+async def test_quota_manager_check_quota_exceeded(mock_redis, mock_db):
     """测试额度不足"""
     mock_redis.get.return_value = "950"
     
-    quota_manager = QuotaManager(mock_redis)
+    quota_manager = QuotaManager(mock_redis, mock_db)
     has_quota = await quota_manager.check_quota("user123", "user", 100)
     
     assert has_quota is False  # 950 + 100 > 1000

@@ -136,6 +136,19 @@ from wxai.schemas.search import (
     IndexStatusResponse,
     IndexStatsResponse,
 )
+from wxai.schemas.mcp import (
+    MCPServerConfigCreate,
+    MCPServerConfigUpdate,
+    MCPServerConfigResponse,
+    MCPServerStatusResponse,
+    MCPToolRegistrationResponse,
+    MCPToolCallRequest,
+    MCPToolCallResponse,
+    MCPToolCallLogResponse,
+    MCPServerListResponse,
+    MCPToolListResponse,
+    MCPToolCallLogListResponse,
+)
 
 __all__ = [
     "HealthCheckResponse",
@@ -251,4 +264,15 @@ __all__ = [
     "IndexCreateRequest",
     "IndexStatusResponse",
     "IndexStatsResponse",
+    "MCPServerConfigCreate",
+    "MCPServerConfigUpdate",
+    "MCPServerConfigResponse",
+    "MCPServerStatusResponse",
+    "MCPToolRegistrationResponse",
+    "MCPToolCallRequest",
+    "MCPToolCallResponse",
+    "MCPToolCallLogResponse",
+    "MCPServerListResponse",
+    "MCPToolListResponse",
+    "MCPToolCallLogListResponse",
 ]

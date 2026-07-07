@@ -2,6 +2,7 @@
 
 from enum import StrEnum
 from typing import Optional
+import redis.asyncio as redis
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -63,6 +64,7 @@ class Settings(BaseSettings):
     VECTOR_SEARCH_K: int = 20
     VECTOR_MIN_SCORE: float = 0.7
     RRF_K: int = 60
+    VECTOR_DIMENSIONS: int = 384  # paraphrase-multilingual-MiniLM-L12-v2 的维度
     
     # MinIO 配置
     MINIO_ENDPOINT: str = "localhost:9000"
@@ -82,6 +84,32 @@ class Settings(BaseSettings):
     
     # 工作流配置
     WORKFLOW_CHECKPOINT_DB: str = "workflow_checkpoints.db"
+
+
+# 全局 Redis 连接池
+_redis_pool: Optional[redis.ConnectionPool] = None
+
+
+async def get_redis_pool() -> redis.ConnectionPool:
+    """获取 Redis 连接池"""
+    global _redis_pool
+    if _redis_pool is None:
+        _redis_pool = redis.ConnectionPool.from_url(settings.REDIS_URL)
+    return _redis_pool
+
+
+async def get_redis_client() -> redis.Redis:
+    """获取 Redis 客户端"""
+    pool = await get_redis_pool()
+    return redis.Redis(connection_pool=pool)
+
+
+async def close_redis_pool():
+    """关闭 Redis 连接池"""
+    global _redis_pool
+    if _redis_pool:
+        await _redis_pool.aclose()
+        _redis_pool = None
 
 
 settings = Settings()

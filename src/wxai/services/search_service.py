@@ -56,6 +56,7 @@ class ElasticsearchService:
         self.client: Optional[AsyncElasticsearch] = None
         self.embedding_model: Optional[SentenceTransformer] = None
         self._initialized = False
+        self._use_ik = True  # 默认使用 IK 分词器
 
     async def initialize(self):
         """初始化ES客户端和嵌入模型"""
@@ -69,11 +70,26 @@ class ElasticsearchService:
             ssl_show_warn=False
         )
 
+        # 检查 IK 分词器插件
+        try:
+            plugins = await self.client.cat.plugins(format='json')
+            plugin_names = [p['component'] for p in plugins]
+            if 'analysis-ik' not in plugin_names:
+                logger.warning("IK analyzer plugin not found, Chinese text analysis may not work properly")
+                # 降级使用标准分词器
+                self._use_ik = False
+            else:
+                self._use_ik = True
+                logger.info("IK analyzer plugin found")
+        except Exception as e:
+            logger.warning("Failed to check IK plugin", error=str(e))
+            self._use_ik = False
+
         # 初始化嵌入模型
         self.embedding_model = SentenceTransformer(settings.EMBEDDING_MODEL)
 
         self._initialized = True
-        logger.info("Elasticsearch service initialized", model=settings.EMBEDDING_MODEL)
+        logger.info("Elasticsearch service initialized", model=settings.EMBEDDING_MODEL, use_ik=self._use_ik)
 
     async def close(self):
         """关闭连接"""
@@ -87,12 +103,14 @@ class ElasticsearchService:
             await self.client.indices.create(index=index_name, body={"mappings": mapping})
             logger.info("Index created", index=index_name)
 
+    @retry_on_es_error(max_retries=3, backoff_factor=1.0)
     async def create_blog_index(self):
         """创建博客索引"""
+        analyzer = "ik_max_word" if self._use_ik else "standard"
         mapping = {
             "properties": {
-                "title": {"type": "text", "analyzer": "ik_max_word"},
-                "content": {"type": "text", "analyzer": "ik_max_word"},
+                "title": {"type": "text", "analyzer": analyzer},
+                "content": {"type": "text", "analyzer": analyzer},
                 "author": {"type": "keyword"},
                 "category": {"type": "keyword"},
                 "tags": {"type": "keyword"},
@@ -102,7 +120,7 @@ class ElasticsearchService:
                 "view_count": {"type": "integer"},
                 "content_vector": {
                     "type": "dense_vector",
-                    "dims": 768,
+                    "dims": settings.VECTOR_DIMENSIONS,
                     "index": True,
                     "similarity": "cosine"
                 }
@@ -110,12 +128,14 @@ class ElasticsearchService:
         }
         await self.ensure_index_exists("blogs", mapping)
 
+    @retry_on_es_error(max_retries=3, backoff_factor=1.0)
     async def create_project_index(self):
         """创建项目索引"""
+        analyzer = "ik_max_word" if self._use_ik else "standard"
         mapping = {
             "properties": {
-                "title": {"type": "text", "analyzer": "ik_max_word"},
-                "description": {"type": "text", "analyzer": "ik_max_word"},
+                "title": {"type": "text", "analyzer": analyzer},
+                "description": {"type": "text", "analyzer": analyzer},
                 "author": {"type": "keyword"},
                 "tech_stack": {"type": "keyword"},
                 "status": {"type": "keyword"},
@@ -127,7 +147,7 @@ class ElasticsearchService:
                 "star_count": {"type": "integer"},
                 "content_vector": {
                     "type": "dense_vector",
-                    "dims": 768,
+                    "dims": settings.VECTOR_DIMENSIONS,
                     "index": True,
                     "similarity": "cosine"
                 }
@@ -135,12 +155,14 @@ class ElasticsearchService:
         }
         await self.ensure_index_exists("projects", mapping)
 
+    @retry_on_es_error(max_retries=3, backoff_factor=1.0)
     async def create_news_index(self):
         """创建新闻索引"""
+        analyzer = "ik_max_word" if self._use_ik else "standard"
         mapping = {
             "properties": {
-                "title": {"type": "text", "analyzer": "ik_max_word"},
-                "content": {"type": "text", "analyzer": "ik_max_word"},
+                "title": {"type": "text", "analyzer": analyzer},
+                "content": {"type": "text", "analyzer": analyzer},
                 "author": {"type": "keyword"},
                 "source": {"type": "keyword"},
                 "source_url": {"type": "keyword"},
@@ -149,7 +171,7 @@ class ElasticsearchService:
                 "published_at": {"type": "date"},
                 "content_vector": {
                     "type": "dense_vector",
-                    "dims": 768,
+                    "dims": settings.VECTOR_DIMENSIONS,
                     "index": True,
                     "similarity": "cosine"
                 }
@@ -157,17 +179,19 @@ class ElasticsearchService:
         }
         await self.ensure_index_exists("news", mapping)
 
+    @retry_on_es_error(max_retries=3, backoff_factor=1.0)
     async def create_suggestion_index(self):
         """创建搜索建议索引"""
+        analyzer = "ik_max_word" if self._use_ik else "standard"
         mapping = {
             "properties": {
                 "keyword": {
                     "type": "text",
-                    "analyzer": "ik_max_word",
+                    "analyzer": analyzer,
                     "fields": {
                         "suggest": {
                             "type": "completion",
-                            "analyzer": "ik_max_word"
+                            "analyzer": analyzer
                         }
                     }
                 },
@@ -454,4 +478,5 @@ class ElasticsearchService:
         )
 
 
-# 全局实例es_service = ElasticsearchService()
+# 全局实例
+es_service = ElasticsearchService()
