@@ -45,6 +45,51 @@ export const constantRoutes: RouteRecordRaw[] = [
           title: '内容管理',
           icon: 'document'
         }
+      },
+      {
+        path: 'news',
+        name: 'News',
+        component: () => import('@/views/news/index.vue'),
+        meta: {
+          title: '文章管理',
+          icon: 'reading'
+        }
+      },
+      {
+        path: 'tasks',
+        name: 'Tasks',
+        component: () => import('@/views/tasks/index.vue'),
+        meta: {
+          title: '任务管理',
+          icon: 'list'
+        }
+      },
+      {
+        path: 'wechat',
+        name: 'Wechat',
+        component: () => import('@/views/wechat/index.vue'),
+        meta: {
+          title: '微信管理',
+          icon: 'chat-dot-round'
+        }
+      },
+      {
+        path: 'mcp',
+        name: 'Mcp',
+        component: () => import('@/views/mcp/index.vue'),
+        meta: {
+          title: 'MCP 管理',
+          icon: 'connection'
+        }
+      },
+      {
+        path: 'settings',
+        name: 'Settings',
+        component: () => import('@/views/settings/index.vue'),
+        meta: {
+          title: '系统设置',
+          icon: 'setting'
+        }
       }
     ]
   },
