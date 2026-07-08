@@ -23,6 +23,23 @@ export const constantRoutes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/',
+    component: () => import('@/layout/index.vue'),
+    redirect: '/dashboard',
+    children: [
+      {
+        path: 'dashboard',
+        name: 'Dashboard',
+        component: () => import('@/views/dashboard/index.vue'),
+        meta: {
+          title: '仪表盘',
+          icon: 'dashboard',
+          affix: true
+        }
+      }
+    ]
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'Error404',
     component: () => import('@/views/error/404.vue'),
