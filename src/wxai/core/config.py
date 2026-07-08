@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "WXAI 智能内容平台"
     APP_VERSION: str = "0.8.0"
     DEBUG: bool = False
+    ENVIRONMENT: str = "development"
     
     # 服务器配置
     HOST: str = "0.0.0.0"
@@ -84,6 +85,15 @@ class Settings(BaseSettings):
     
     # 工作流配置
     WORKFLOW_CHECKPOINT_DB: str = "workflow_checkpoints.db"
+    
+    # OpenTelemetry 配置
+    JAEGER_AGENT_HOST: Optional[str] = None
+    JAEGER_AGENT_PORT: int = 6831
+    
+    # Sentry 配置（错误追踪）
+    SENTRY_DSN: Optional[str] = None
+    SENTRY_ENVIRONMENT: str = "development"
+    SENTRY_SAMPLE_RATE: float = 1.0
 
 
 # 全局 Redis 连接池
