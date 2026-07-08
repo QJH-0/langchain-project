@@ -36,6 +36,15 @@ export const constantRoutes: RouteRecordRaw[] = [
           icon: 'dashboard',
           affix: true
         }
+      },
+      {
+        path: 'content',
+        name: 'Content',
+        component: () => import('@/views/content/index.vue'),
+        meta: {
+          title: '内容管理',
+          icon: 'document'
+        }
       }
     ]
   },
