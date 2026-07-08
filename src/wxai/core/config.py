@@ -77,9 +77,10 @@ class Settings(BaseSettings):
     # AI 配置
     OPENAI_API_KEY: Optional[SecretStr] = None
     ANTHROPIC_API_KEY: Optional[SecretStr] = None
+    DEFAULT_MODEL: Optional[str] = None
     
     # JWT 配置
-    SECRET_KEY: str = "your-secret-key-change-in-production"
+    SECRET_KEY: str = Field(..., description="JWT 密钥，生产环境必须设置强密钥")
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     

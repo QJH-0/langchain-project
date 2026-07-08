@@ -11,6 +11,7 @@ from sentence_transformers import SentenceTransformer
 import structlog
 
 from wxai.core.config import settings
+from wxai.core.circuit_breaker import circuit_breaker, CircuitBreakerError
 
 logger = structlog.get_logger(__name__)
 
@@ -245,6 +246,8 @@ class ElasticsearchService:
         success, failed = await async_bulk(self.client, actions)
         logger.info("Bulk index completed", index=index_name, success=success, failed=len(failed))
 
+    @circuit_breaker(failure_threshold=5, recovery_timeout=60.0, expected_exception=(ConnectionError, TransportError))
+    @retry_on_es_error(max_retries=3, backoff_factor=1.0)
     async def full_text_search(
         self,
         index_names: List[str],
@@ -302,6 +305,8 @@ class ElasticsearchService:
 
         return results, total
 
+    @circuit_breaker(failure_threshold=5, recovery_timeout=60.0, expected_exception=(ConnectionError, TransportError))
+    @retry_on_es_error(max_retries=3, backoff_factor=1.0)
     async def vector_search(
         self,
         index_names: List[str],

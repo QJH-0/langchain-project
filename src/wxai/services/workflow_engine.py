@@ -15,7 +15,7 @@ from langgraph.store.memory import InMemoryStore
 from langgraph.types import Command, interrupt
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from wxai.core.config import settings
+from wxai.core.config import settings, DatabaseType
 from wxai.db.session import async_engine
 from wxai.models.workflow import Workflow, WorkflowExecution, WorkflowNodeExecution
 from wxai.schemas.workflow import (

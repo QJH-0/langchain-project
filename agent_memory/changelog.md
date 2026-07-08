@@ -15,6 +15,20 @@
 - 生产级部署手册
 - 运维手册
 
+### 代码审查修复 (2026-07-08)
+- 修复工作流引擎缺少 DatabaseType 导入
+- 修复工作流模型导入路径错误
+- 添加 DEFAULT_MODEL 配置项
+- 移除不安全的默认 SECRET_KEY，强制要求环境变量
+- 实现统一的 API 响应格式包装（core/response.py）
+- 实现基于 Redis 的请求限流中间件（core/rate_limit.py）
+- 完善 Redis 连接池管理，添加优雅关闭机制
+- 优化 ES 重试机制，添加熔断器模式（core/circuit_breaker.py）
+- 实现数据库查询缓存工具（core/cache.py）
+- 实现 CSRF 保护中间件（core/csrf.py）
+- 增强日志记录，添加 trace_id 传播（core/logging.py）
+- 添加详细的性能监控指标（core/metrics.py）
+
 ### 新增文件
 - `docker-compose.yml` - 完整的 Docker Compose 编排配置
 - `Dockerfile` - 后端应用 Docker 镜像

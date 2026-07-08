@@ -6,7 +6,7 @@ from sqlalchemy import String, Text, Integer, Float, Boolean, DateTime, JSON, Fo
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
-from src.wxai.db.session import Base
+from wxai.db.session import Base
 
 
 class Workflow(Base):

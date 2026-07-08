@@ -14,7 +14,7 @@ from opentelemetry.sdk.resources import Resource, SERVICE_NAME
 
 from wxai.api.v1 import router as api_v1_router
 from wxai.services.workflow_engine import workflow_engine
-from wxai.core.config import settings
+from wxai.core.config import settings, close_redis_pool
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +88,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     finally:
         # 清理资源
         logger.info("Shutting down application...")
+        
+        # 关闭 Redis 连接池
+        await close_redis_pool()
+        logger.info("Redis connection pool closed")
 
 
 def create_app() -> FastAPI:
