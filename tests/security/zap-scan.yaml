@@ -1,0 +1,84 @@
+# OWASP ZAP 安全扫描配置
+
+contexts:
+  - name: WXAI API
+    urls:
+      - http://localhost:8000
+    includePaths:
+      - http://localhost:8000/api/.*
+    excludePaths:
+      - http://localhost:8000/docs.*
+      - http://localhost:8000/openapi.json.*
+      - http://localhost:8000/health.*
+      - http://localhost:8000/metrics.*
+    authentication:
+      type: form
+      loginUrl: http://localhost:8000/api/v1/auth/login
+      username: admin
+      password: admin123
+    sessionManagement:
+      type: cookie
+      cookieName: access_token
+    users:
+      - name: admin
+        credentials:
+          username: admin
+          password: admin123
+
+scanPolicy:
+  - name: Default Policy
+    defaultStrength: medium
+    alertThreshold: medium
+    maxAlertsPerRule: 10
+    rules:
+      - id: 10021
+        enabled: true
+        strength: medium
+      - id: 10096
+        enabled: true
+        strength: medium
+      - id: 10061
+        enabled: true
+        strength: medium
+      - id: 10062
+        enabled: true
+        strength: medium
+      - id: 10024
+        enabled: true
+        strength: medium
+      - id: 10054
+        enabled: true
+        strength: medium
+      - id: 10027
+        enabled: true
+        strength: medium
+      - id: 10098
+        enabled: true
+        strength: medium
+      - id: 90033
+        enabled: true
+        strength: medium
+      - id: 90022
+        enabled: true
+        strength: medium
+
+spider:
+  context: WXAI API
+  maxDepth: 5
+  maxChildren: 10
+  maxDuration: 5
+  maxParseSizeBytes: 1048576
+  acceptCookies: true
+  handleODataParametersVisited: true
+
+activeScan:
+  context: WXAI API
+  policy: Default Policy
+  maxRuleDurationInSec: 60
+  maxScanDurationInMin: 60
+  threads: 5
+
+report:
+  type: html
+  outputDir: /zap/reports/
+  reportFilename: wxai-security-report.html
