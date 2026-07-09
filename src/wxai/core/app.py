@@ -5,12 +5,27 @@ from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
 from fastapi import FastAPI
-from opentelemetry import trace
-from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.exporter.jaeger.thrift import JaegerExporter
-from opentelemetry.sdk.resources import Resource, SERVICE_NAME
+
+# OpenTelemetry 导入（可选，缺少依赖时降级）
+try:
+    from opentelemetry import trace
+    from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor
+    from opentelemetry.sdk.resources import Resource, SERVICE_NAME
+    OTEL_AVAILABLE = True
+except ImportError:
+    OTEL_AVAILABLE = False
+    trace = None
+    FastAPIInstrumentor = None
+
+# Jaeger 导入（可选，缺少依赖时降级）
+try:
+    from opentelemetry.exporter.jaeger.thrift import JaegerExporter
+    JAEGER_EXPORTER_AVAILABLE = True
+except ImportError:
+    JAEGER_EXPORTER_AVAILABLE = False
+    JaegerExporter = None
 
 from wxai.api.v1 import router as api_v1_router
 from wxai.services.workflow_engine import workflow_engine
@@ -21,7 +36,15 @@ logger = logging.getLogger(__name__)
 
 def setup_telemetry():
     """配置 OpenTelemetry 追踪"""
+    if not OTEL_AVAILABLE:
+        logger.info("OpenTelemetry packages not installed, skipping telemetry setup")
+        return
+
     if settings.JAEGER_AGENT_HOST:
+        if not JAEGER_EXPORTER_AVAILABLE:
+            logger.warning("Jaeger exporter not installed, skipping Jaeger setup. Install opentelemetry-exporter-jaeger to enable.")
+            return
+
         resource = Resource.create({
             SERVICE_NAME: "wxai-api",
             "service.version": "0.8.0",
@@ -71,20 +94,23 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """
     应用生命周期管理
     
-    在启动时初始化工作流引擎，在关闭时清理资源
+    在启动时初始化工作流引擎，在关闭时清理资源。
+    工作流引擎初始化失败时降级运行，不阻断应用启动。
     """
     try:
-        # 初始化工作流引擎
+        # 初始化工作流引擎（失败时降级，不阻断启动）
         logger.info("Initializing workflow engine...")
-        await workflow_engine.initialize()
-        logger.info("Workflow engine initialized successfully")
+        try:
+            await workflow_engine.initialize()
+            if workflow_engine._initialized:
+                logger.info("Workflow engine initialized successfully")
+            else:
+                logger.warning("Workflow engine running in degraded mode")
+        except Exception as e:
+            logger.warning(f"Workflow engine initialization failed, running in degraded mode: {e}")
         
         yield
         
-    except Exception as e:
-        logger.error(f"Error during application startup: {e}")
-        raise
-    
     finally:
         # 清理资源
         logger.info("Shutting down application...")
@@ -126,15 +152,18 @@ def create_app() -> FastAPI:
     @app.get("/metrics")
     async def metrics():
         """Prometheus 指标"""
-        from prometheus_client import generate_latest
-        from prometheus_client.core import CollectorRegistry
+        from prometheus_client import generate_latest, REGISTRY
         from prometheus_client.exposition import CONTENT_TYPE_LATEST
+        from fastapi import Response
         
-        registry = CollectorRegistry()
-        return generate_latest(registry)
+        return Response(
+            content=generate_latest(REGISTRY),
+            media_type=CONTENT_TYPE_LATEST
+        )
     
-    # 启用 FastAPI 自动追踪
-    FastAPIInstrumentor.instrument_app(app)
+    # 启用 FastAPI 自动追踪（仅在 OpenTelemetry 可用时）
+    if OTEL_AVAILABLE and FastAPIInstrumentor:
+        FastAPIInstrumentor.instrument_app(app)
     
     return app
 

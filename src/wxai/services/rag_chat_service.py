@@ -160,15 +160,15 @@ class RAGChatService:
         
         try:
             # 执行混合搜索
-            search_results = await es_service.hybrid_search(
+            search_results_raw, total = await es_service.hybrid_search(
+                index_names=["blogs", "projects"],
                 query=query,
-                content_types=["blog", "project"],
-                limit=5
+                k=5
             )
             
-            logger.info("Search completed", results_count=len(search_results))
+            logger.info("Search completed", results_count=len(search_results_raw))
             
-            return {"search_results": search_results}
+            return {"search_results": search_results_raw}
             
         except Exception as e:
             logger.error("Search failed", error=str(e))

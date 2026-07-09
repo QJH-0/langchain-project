@@ -157,7 +157,7 @@ class ChatStreamChunk(BaseModel):
 class IndexCreateRequest(BaseModel):
     """索引创建请求"""
     content_type: Literal["blog", "project", "news"] = Field(..., description="内容类型")
-    content_ids: List[str] = Field(..., min_items=1, max_items=1000, description="内容ID列表")
+    content_ids: List[str] = Field(..., min_length=1, max_length=1000, description="内容ID列表")
     force_reindex: bool = Field(default=False, description="是否强制重新索引")
 
 

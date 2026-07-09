@@ -26,6 +26,7 @@ logger = structlog.get_logger(__name__)
 
 # 使用 UTC 时间
 utc_now = lambda: datetime.now(timezone.utc)
+utc_today_start = lambda: datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 class QuotaManager:
@@ -59,7 +60,7 @@ class QuotaManager:
 
     async def get_daily_usage(self, user_id: str) -> int:
         """获取用户今日使用量"""
-        today = utc_now().date()
+        today = utc_today_start()
         
         # 先尝试从 Redis 获取
         if await self.check_redis_available():
@@ -100,7 +101,7 @@ class QuotaManager:
 
     async def increment_usage(self, user_id: str, role: str, tokens: int = 1) -> int:
         """增加使用量"""
-        today = utc_now().date()
+        today = utc_today_start()
         today_str = today.strftime("%Y-%m-%d")
         
         # 先更新 Redis

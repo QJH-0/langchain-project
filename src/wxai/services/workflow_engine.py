@@ -7,16 +7,24 @@ from datetime import datetime
 from typing import Any, Dict, Optional, TypedDict
 from uuid import uuid4
 
-from langgraph.graph import StateGraph, END, CompiledStateGraph
+from langgraph.graph import StateGraph, END
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.checkpoint.postgres import PostgresSaver
-from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.checkpoint.memory import MemorySaver
 from langgraph.store.postgres import PostgresStore
 from langgraph.store.memory import InMemoryStore
+
+# SqliteSaver 为可选依赖
+try:
+    from langgraph.checkpoint.sqlite import SqliteSaver
+    SQLITE_SAVER_AVAILABLE = True
+except ImportError:
+    SqliteSaver = None
+    SQLITE_SAVER_AVAILABLE = False
 from langgraph.types import Command, interrupt
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from wxai.core.config import settings, DatabaseType
-from wxai.db.session import async_engine
 from wxai.models.workflow import Workflow, WorkflowExecution, WorkflowNodeExecution
 from wxai.schemas.workflow import (
     WorkflowExecutionCreate,
@@ -85,18 +93,26 @@ class WorkflowEngine:
         try:
             # 根据配置初始化 checkpointer 和 store
             if settings.DATABASE_TYPE == DatabaseType.POSTGRES:
-                self._checkpointer = PostgresSaver.from_conn_string(settings.DATABASE_URL)
+                # PostgresSaver 使用 psycopg，需要去掉 SQLAlchemy 的 +asyncpg 后缀
+                pg_url = settings.DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
+                self._checkpointer = PostgresSaver.from_conn_string(pg_url)
                 await self._checkpointer.setup()
-                self._store = PostgresStore.from_conn_string(settings.DATABASE_URL)
+                self._store = PostgresStore.from_conn_string(pg_url)
                 if hasattr(self._store, "setup"):
                     await self._store.setup()
                 logger.info("PostgreSQL checkpointer and store initialized")
             else:
                 # SQLite 模式
-                checkpoint_path = f"sqlite:///{settings.WORKFLOW_CHECKPOINT_DB}"
-                self._checkpointer = SqliteSaver.from_conn_string(checkpoint_path)
+                if SQLITE_SAVER_AVAILABLE:
+                    checkpoint_path = f"sqlite:///{settings.WORKFLOW_CHECKPOINT_DB}"
+                    self._checkpointer = SqliteSaver.from_conn_string(checkpoint_path)
+                    logger.info(f"SQLite checkpointer initialized: {checkpoint_path}")
+                else:
+                    # langgraph-checkpoint-sqlite 未安装，降级到内存
+                    self._checkpointer = MemorySaver()
+                    logger.warning("SqliteSaver not available (install langgraph-checkpoint-sqlite), using MemorySaver")
                 self._store = InMemoryStore()
-                logger.info(f"SQLite checkpointer and InMemoryStore initialized: {checkpoint_path}")
+                logger.info("InMemoryStore initialized")
             
             # 注册预定义工作流
             await self._register_workflows()
@@ -106,7 +122,10 @@ class WorkflowEngine:
         
         except Exception as e:
             logger.error(f"Failed to initialize workflow engine: {e}")
-            raise
+            logger.warning("Workflow engine will run in degraded mode (no persistence)")
+            # 降级：使用内存存储，不阻断启动
+            self._store = InMemoryStore()
+            self._initialized = False
     
     async def _register_workflows(self):
         """注册预定义工作流"""

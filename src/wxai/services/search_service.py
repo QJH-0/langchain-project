@@ -286,7 +286,12 @@ class ElasticsearchService:
         if filters:
             search_body["query"]["bool"]["filter"] = []
             for field, value in filters.items():
-                search_body["query"]["bool"]["filter"].append({"term": {field: value}})
+                if isinstance(value, dict):
+                    # 范围查询（如 {"gte": "...", "lte": "..."}）
+                    search_body["query"]["bool"]["filter"].append({"range": {field: value}})
+                else:
+                    # 精确匹配
+                    search_body["query"]["bool"]["filter"].append({"term": {field: value}})
 
         # 添加排序
         if sort:
@@ -343,7 +348,10 @@ class ElasticsearchService:
         # 添加过滤条件
         if filters:
             for field, value in filters.items():
-                search_body["query"]["bool"]["filter"].append({"term": {field: value}})
+                if isinstance(value, dict):
+                    search_body["query"]["bool"]["filter"].append({"range": {field: value}})
+                else:
+                    search_body["query"]["bool"]["filter"].append({"term": {field: value}})
 
         response = await self.client.search(index=index_names, body=search_body)
         hits = response["hits"]
@@ -374,8 +382,8 @@ class ElasticsearchService:
         )
         vector_task = self.vector_search(index_names, query, filters, k=k)
 
-        bm25_results, bm25_total = await bm25_task
-        vector_results = await vector_task
+        bm25_result, vector_results = await asyncio.gather(bm25_task, vector_task)
+        bm25_results, bm25_total = bm25_result
 
         # RRF融合
         fused_results = self._reciprocal_rank_fusion(

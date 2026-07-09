@@ -8,6 +8,12 @@ from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
 from langchain_core.prompts import ChatPromptTemplate
 import structlog
 
+try:
+    from ollama import Client as OllamaClient
+    OLLAMA_AVAILABLE = True
+except ImportError:
+    OLLAMA_AVAILABLE = False
+
 from wxai.core.config import settings
 
 logger = structlog.get_logger(__name__)
@@ -20,6 +26,8 @@ class AIService:
         self._initialized = False
         self._chat_model = None
         self._moderation_model = None
+        self._ollama_client = None
+        self._use_ollama = False
 
     async def initialize(self):
         """初始化 AI 服务"""
@@ -27,10 +35,18 @@ class AIService:
             return
 
         # 初始化对话模型
-        if settings.OPENAI_API_KEY:
+        if settings.OLLAMA_BASE_URL and settings.OLLAMA_API_KEY and OLLAMA_AVAILABLE:
+            # 使用 Ollama 云端 API
+            self._ollama_client = OllamaClient(
+                host=settings.OLLAMA_BASE_URL,
+                headers={'Authorization': f'Bearer {settings.OLLAMA_API_KEY.get_secret_value()}'}
+            )
+            self._use_ollama = True
+            logger.info("Initialized Ollama cloud API client", base_url=settings.OLLAMA_BASE_URL)
+        elif settings.OPENAI_API_KEY:
             self._chat_model = ChatOpenAI(
                 model=settings.DEFAULT_MODEL or "gpt-3.5-turbo",
-                api_key=settings.OPENAI_API_KEY,
+                api_key=settings.OPENAI_API_KEY.get_secret_value() if settings.OPENAI_API_KEY else None,
                 temperature=0.7,
                 streaming=True
             )
@@ -38,7 +54,7 @@ class AIService:
         elif settings.ANTHROPIC_API_KEY:
             self._chat_model = ChatAnthropic(
                 model=settings.DEFAULT_MODEL or "claude-3-sonnet-20240229",
-                api_key=settings.ANTHROPIC_API_KEY,
+                api_key=settings.ANTHROPIC_API_KEY.get_secret_value() if settings.ANTHROPIC_API_KEY else None,
                 temperature=0.7,
                 max_tokens=4096
             )
@@ -54,12 +70,28 @@ class AIService:
 
     def _get_chat_model(self, model: Optional[str] = None):
         """获取指定的聊天模型"""
-        if model and model.startswith("gpt"):
+        if settings.OLLAMA_BASE_URL and settings.OLLAMA_API_KEY:
+            # 使用 Ollama 云端 API
+            return ChatOpenAI(
+                model=model or settings.OLLAMA_MODEL or settings.DEFAULT_MODEL or "llama3",
+                base_url=settings.OLLAMA_BASE_URL,
+                api_key=settings.OLLAMA_API_KEY.get_secret_value() if settings.OLLAMA_API_KEY else None,
+                temperature=0.7
+            )
+        elif model and model.startswith("gpt"):
             if settings.OPENAI_API_KEY:
-                return ChatOpenAI(model=model, api_key=settings.OPENAI_API_KEY, temperature=0.7)
+                return ChatOpenAI(
+                    model=model,
+                    api_key=settings.OPENAI_API_KEY.get_secret_value() if settings.OPENAI_API_KEY else None,
+                    temperature=0.7
+                )
         elif model and model.startswith("claude"):
             if settings.ANTHROPIC_API_KEY:
-                return ChatAnthropic(model=model, api_key=settings.ANTHROPIC_API_KEY, temperature=0.7)
+                return ChatAnthropic(
+                    model=model,
+                    api_key=settings.ANTHROPIC_API_KEY.get_secret_value() if settings.ANTHROPIC_API_KEY else None,
+                    temperature=0.7
+                )
         
         return self._chat_model
 
@@ -82,6 +114,63 @@ class AIService:
         """
         await self.initialize()
 
+        # 使用 Ollama 云端 API
+        if self._use_ollama and self._ollama_client:
+            try:
+                ollama_messages = []
+                for msg in messages:
+                    ollama_messages.append({
+                        'role': msg['role'],
+                        'content': msg['content']
+                    })
+
+                ollama_model = model or settings.OLLAMA_MODEL or "llama3"
+
+                if stream:
+                    # 流式输出
+                    response = self._ollama_client.chat(
+                        model=ollama_model,
+                        messages=ollama_messages,
+                        stream=True
+                    )
+                    for chunk in response:
+                        if chunk.get('message', {}).get('content'):
+                            yield {
+                                "type": "content",
+                                "content": chunk['message']['content']
+                            }
+                else:
+                    # 非流式输出
+                    response = self._ollama_client.chat(
+                        model=ollama_model,
+                        messages=ollama_messages,
+                        stream=False
+                    )
+                    yield {
+                        "type": "content",
+                        "content": response['message']['content']
+                    }
+
+                # 返回 token 使用情况
+                yield {
+                    "type": "token_usage",
+                    "token_usage": {
+                        "prompt_tokens": sum(len(msg.get('content', '')) for msg in messages),
+                        "completion_tokens": 100,  # 估算值
+                        "total_tokens": sum(len(msg.get('content', '')) for msg in messages) + 100
+                    }
+                }
+                return
+
+            except Exception as e:
+                logger.error("Ollama chat failed", error=str(e))
+                yield {
+                    "type": "error",
+                    "error": str(e)
+                }
+                return
+
+        # 使用 LangChain 模型
         if not self._chat_model:
             # 降级为模拟响应
             logger.warning("No chat model available, using mock response")

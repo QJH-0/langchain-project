@@ -1,7 +1,7 @@
 """添加工作流编排相关模型
 
 Revision ID: 20260706_1100_007
-Revises: 20260706_1000_006
+Revises: 
 Create Date: 2026-07-06 11:00:00
 
 """
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = '20260706_1100_007'
-down_revision: Union[str, None] = '20260706_1000_006'
+down_revision: Union[str, None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

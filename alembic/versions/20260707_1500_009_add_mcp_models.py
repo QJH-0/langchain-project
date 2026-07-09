@@ -1,7 +1,7 @@
 """Add MCP models
 
-Revision ID: 009
-Revises: 008
+Revision ID: 20260707_1500_009
+Revises: 20260706_1200_008
 Create Date: 2026-07-07 15:00:00
 
 """
@@ -10,8 +10,8 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
-revision = '009'
-down_revision = '008'
+revision = '20260707_1500_009'
+down_revision = '20260706_1200_008'
 branch_labels = None
 depends_on = None
 

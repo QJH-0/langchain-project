@@ -253,11 +253,12 @@ async def list_call_logs(
         logs = result.scalars().all()
 
         # 获取总数
-        count_query = select(MCPToolCallLog.id)
+        from sqlalchemy import func as sa_func
+        count_query = select(sa_func.count()).select_from(MCPToolCallLog)
         if conditions:
             count_query = count_query.where(and_(*conditions))
         total_result = await db.execute(count_query)
-        total = len(total_result.all())
+        total = total_result.scalar()
 
         return MCPToolCallLogListResponse(logs=logs, total=total)
 

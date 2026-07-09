@@ -217,7 +217,7 @@ async def trigger_workflow(
     execution = WorkflowExecution(
         workflow_id=request.workflow_id,
         thread_id=str(uuid4()),
-        trigger_type=request.trigger_type,
+        trigger_type="manual",
         trigger_user_id=str(current_user.id) if current_user else None,
         trigger_data=request.trigger_data,
         input_data=request.input_data,
@@ -234,8 +234,7 @@ async def trigger_workflow(
             execution.id,
             execution.thread_id,
             workflow.workflow_type,
-            request.input_data or {},
-            db
+            request.input_data or {}
         )
     else:
         # 同步执行
@@ -243,8 +242,7 @@ async def trigger_workflow(
             execution.id,
             execution.thread_id,
             workflow.workflow_type,
-            request.input_data or {},
-            db
+            request.input_data or {}
         )
         await db.refresh(execution)
     
@@ -260,74 +258,79 @@ async def _execute_workflow_async(
     execution_id: int,
     thread_id: str,
     workflow_type: str,
-    input_data: dict,
-    db: AsyncSession
+    input_data: dict
 ):
-    """异步执行工作流"""
+    """异步执行工作流
     
-    try:
-        # 更新状态为运行中
-        result = await db.execute(
-            select(WorkflowExecution).where(WorkflowExecution.id == execution_id)
-        )
-        execution = result.scalar_one_or_none()
-        
-        if execution:
-            execution.status = "running"
-            execution.started_at = datetime.now()
-            await db.commit()
-        
-        # 执行工作流
-        result = await workflow_engine.trigger_workflow(
-            workflow_type=workflow_type,
-            input_data=input_data,
-            thread_id=thread_id,
-            execution_id=execution_id
-        )
-        
-        # 更新执行结果
-        if execution:
-            execution.status = result.get("status", "failed")
-            execution.output_data = result.get("output_data")
-            execution.completed_at = datetime.now()
-            
-            if execution.started_at:
-                duration = (execution.completed_at - execution.started_at).total_seconds()
-                execution.duration_seconds = duration
-            
-            if result.get("status") == "failed":
-                execution.error_message = result.get("error")
-                execution.error_stack = str(result.get("errors", []))
-            
-            await db.commit()
-            
-            # 更新工作流统计
-            workflow_result = await db.execute(
-                select(Workflow).where(Workflow.id == execution.workflow_id)
+    注意：此函数创建独立的数据库会话，不依赖请求上下文的会话。
+    适用于 BackgroundTasks 场景（请求结束后 db session 已关闭）。
+    """
+    from wxai.db.session import async_session
+    
+    async with async_session() as db:
+        try:
+            # 更新状态为运行中
+            result = await db.execute(
+                select(WorkflowExecution).where(WorkflowExecution.id == execution_id)
             )
-            workflow = workflow_result.scalar_one_or_none()
+            execution = result.scalar_one_or_none()
             
-            if workflow:
-                if result.get("status") == "completed":
-                    workflow.success_executions += 1
-                else:
-                    workflow.failure_executions += 1
+            if execution:
+                execution.status = "running"
+                execution.started_at = datetime.now()
                 await db.commit()
-    
-    except Exception as e:
-        logger.error(f"Workflow execution failed: {e}")
+            
+            # 执行工作流
+            result = await workflow_engine.trigger_workflow(
+                workflow_type=workflow_type,
+                input_data=input_data,
+                thread_id=thread_id,
+                execution_id=execution_id
+            )
+            
+            # 更新执行结果
+            if execution:
+                execution.status = result.get("status", "failed")
+                execution.output_data = result.get("output_data")
+                execution.completed_at = datetime.now()
+                
+                if execution.started_at:
+                    duration = (execution.completed_at - execution.started_at).total_seconds()
+                    execution.duration_seconds = duration
+                
+                if result.get("status") == "failed":
+                    execution.error_message = result.get("error")
+                    execution.error_stack = str(result.get("errors", []))
+                
+                await db.commit()
+                
+                # 更新工作流统计
+                workflow_result = await db.execute(
+                    select(Workflow).where(Workflow.id == execution.workflow_id)
+                )
+                workflow = workflow_result.scalar_one_or_none()
+                
+                if workflow:
+                    if result.get("status") == "completed":
+                        workflow.success_executions += 1
+                    else:
+                        workflow.failure_executions += 1
+                    await db.commit()
         
-        # 更新为失败状态
-        result = await db.execute(
-            select(WorkflowExecution).where(WorkflowExecution.id == execution_id)
-        )
-        execution = result.scalar_one_or_none()
-        
-        if execution:
-            execution.status = "failed"
-            execution.error_message = str(e)
-            execution.completed_at = datetime.now()
-            await db.commit()
+        except Exception as e:
+            logger.error(f"Workflow execution failed: {e}")
+            
+            # 更新为失败状态
+            result = await db.execute(
+                select(WorkflowExecution).where(WorkflowExecution.id == execution_id)
+            )
+            execution = result.scalar_one_or_none()
+            
+            if execution:
+                execution.status = "failed"
+                execution.error_message = str(e)
+                execution.completed_at = datetime.now()
+                await db.commit()
 
 
 @router.get("/executions/{execution_id}", response_model=WorkflowExecutionResponse)
@@ -523,7 +526,7 @@ async def visualize_workflow(
         
         # 如果需要包含执行状态
         if request.include_execution and request.execution_id:
-            mermaid_content = _add_execution_status(
+            mermaid_content = await _add_execution_status(
                 mermaid_content,
                 request.execution_id,
                 db
@@ -580,7 +583,7 @@ def _generate_mermaid_graph(definition: dict) -> str:
     return "\n".join(lines)
 
 
-def _add_execution_status(mermaid_content: str, execution_id: int, db: AsyncSession) -> str:
+async def _add_execution_status(mermaid_content: str, execution_id: int, db: AsyncSession) -> str:
     """添加执行状态到可视化图"""
     
     # 获取节点执行状态

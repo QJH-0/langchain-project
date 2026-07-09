@@ -1,5 +1,76 @@
 # 变更日志
 
+## 模块级代码审查修复 (2026-07-08)
+
+### 修复的运行时 Bug
+- 修复 `schemas/search.py` 中 `IndexCreateRequest.content_ids` 使用 Pydantic v1 废弃的 `min_items`/`max_items`，改为 v2 的 `min_length`/`max_length`
+- 修复 `core/app.py` 中 `/metrics` 端点每次创建空 `CollectorRegistry`，改为使用全局 `REGISTRY` 并返回带正确 `Content-Type` 的 `Response`
+- 修复 `main.py` 中 `uvicorn.run()` 硬编码 host/port，改为使用 `settings.HOST`/`settings.PORT`/`settings.DEBUG`
+- 修复 `api/v1/workflows.py` 中 `trigger_workflow` 使用不存在的 `request.trigger_type` 字段，改为硬编码 `"manual"`
+- 修复 `api/v1/workflows.py` 中 `_execute_workflow_async` 接收已关闭的请求级 db session，改为内部创建独立 `async_session()`
+- 修复 `services/rag_chat_service.py` 中 `hybrid_search()` 调用参数错误（`content_types`/`limit` 不存在），改为正确的 `index_names`/`k` 并解包返回元组
+- 修复 `api/v1/search.py` 中 SSE 错误消息通过 f-string 拼接 JSON 导致格式破坏，改为使用 `json.dumps()`
+- 修复 `services/search_service.py` 中 `hybrid_search` 的 BM25 和向量搜索未并行执行，改为 `asyncio.gather()`
+- 修复 `services/search_service.py` 中 `full_text_search`/`vector_search` 过滤条件不支持范围查询（日期范围），增加 `range` 查询支持
+- 修复 `api/v1/mcp.py` 中 `list_call_logs` count 查询加载所有 ID 到内存，改为 `select(func.count())` + `scalar()`
+- 修复 `services/chat_service.py` 中 `QuotaUsage.usage_date` 存储 `date` 对象到 `DateTime` 列，改为存储 UTC 0 点的 `datetime`
+
+### 修改文件
+- `src/wxai/schemas/search.py` - 修复 Pydantic v2 语法兼容
+- `src/wxai/core/app.py` - 修复 /metrics 端点
+- `src/wxai/main.py` - 使用 settings 配置
+- `src/wxai/api/v1/workflows.py` - 修复 trigger_type 和后台任务 db session
+- `src/wxai/services/rag_chat_service.py` - 修复 hybrid_search 调用参数
+- `src/wxai/api/v1/search.py` - 修复 SSE JSON 转义
+- `src/wxai/services/search_service.py` - 修复并行执行和范围查询
+- `src/wxai/api/v1/mcp.py` - 修复 count 查询效率
+- `src/wxai/services/chat_service.py` - 修复 usage_date 类型
+
+## 项目启动审查修复 (2026-07-08)
+
+### 修复的启动阻断问题
+- 修复 `app.py` 顶层导入未安装的 `opentelemetry-exporter-jaeger` 包，改为 try/except 可选导入
+- 重写 `schemas/__init__.py`，仅导入实际存在的模块（workflow, search, mcp）
+- 重写 `api/v1/__init__.py`，仅导入实际存在的模块，MCP 路由可选注册
+- 移除 `workflow_engine.py` 中不存在的 `async_engine` 导入
+- 修正 `workflow_engine.py` 中 `CompiledStateGraph` 的导入路径为 `langgraph.graph.state`
+- 将 `workflow_engine.py` 中 `SqliteSaver` 改为可选导入，降级到 `MemorySaver`
+- 修复 `workflow_engine.py` 中 PostgresSaver URL 格式（去除 `+asyncpg` 后缀）
+- 使工作流引擎初始化失败时降级运行，不阻断应用启动
+- 创建缺失的 `core/deps.py`（get_db 依赖）
+- 创建缺失的 `core/dependencies.py`（get_current_user_optional 依赖）
+- 创建缺失的 `api/v1/auth.py`（get_current_user 依赖和路由）
+- 创建缺失的 `models/user.py`（User 模型）
+- 创建缺失的 `core/celery_app.py`（Celery 应用配置）
+- 补全缺失的 `__init__.py` 文件（wxai, core, services, api）
+- 修复 `search.py` API 中缺少的 `IndexStatusResponse` 导入
+- 修复 `workflows.py` API 中 `_add_execution_status` 函数缺少 `async` 关键字
+- 修复 `Dockerfile` 中 pip install 在源码和 README 复制之前执行的问题
+- 修复 `pyproject.toml` 缺少 `opentelemetry-exporter-jaeger`、`psycopg`、`aiosqlite` 依赖
+- 修复 `alembic/env.py` 使用异步 URL 执行同步迁移的问题
+- 修复 `db/session.py` 未根据 DATABASE_TYPE 动态构建 URL
+- 移除 `docker-compose.yml` 废弃的 `version: '3.8'` 字段
+- 添加 `DATABASE_TYPE` 环境变量到 docker-compose API 服务
+- 创建 `nginx/ssl` 目录，避免 Docker 挂载失败
+- 改进 `start.bat` 和 `init_db.bat` 启动脚本
+
+### 新增文件
+- `src/wxai/__init__.py` - 包初始化
+- `src/wxai/core/__init__.py` - 核心模块初始化
+- `src/wxai/services/__init__.py` - 服务模块初始化
+- `src/wxai/api/__init__.py` - API 模块初始化
+- `src/wxai/core/deps.py` - 数据库会话依赖
+- `src/wxai/core/dependencies.py` - 通用依赖（用户认证等）
+- `src/wxai/core/celery_app.py` - Celery 应用配置
+- `src/wxai/api/v1/auth.py` - 认证 API 路由（最小实现）
+- `src/wxai/models/user.py` - 用户模型（最小实现）
+
+### 验证结果
+- Python 应用创建成功，所有核心路由正确注册
+- 服务器启动成功，`/health` 端点返回 `{"status":"ok","workflow_engine":"initialized"}`
+- Docker Compose 配置语法验证通过
+- 所有 Docker 挂载文件和目录验证存在
+
 ## Phase 13: 端到端集成与部署 (2026-07-08)
 
 ### 新增功能

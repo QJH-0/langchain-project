@@ -3,9 +3,18 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-from wxai.core.config import settings
+from wxai.core.config import settings, DatabaseType
 
-DATABASE_URL = settings.DATABASE_URL
+
+def _build_database_url() -> str:
+    """根据配置构建数据库 URL"""
+    if settings.DATABASE_TYPE == DatabaseType.SQLITE:
+        return f"sqlite+aiosqlite:///{settings.SQLITE_DB_PATH}"
+    # PostgreSQL: 使用配置的 DATABASE_URL
+    return settings.DATABASE_URL
+
+
+DATABASE_URL = _build_database_url()
 
 engine = create_async_engine(
     DATABASE_URL,

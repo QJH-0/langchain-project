@@ -79,6 +79,11 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: Optional[SecretStr] = None
     DEFAULT_MODEL: Optional[str] = None
     
+    # Ollama 云端配置
+    OLLAMA_BASE_URL: Optional[str] = None
+    OLLAMA_API_KEY: Optional[SecretStr] = None
+    OLLAMA_MODEL: Optional[str] = None
+    
     # JWT 配置
     SECRET_KEY: str = Field(..., description="JWT 密钥，生产环境必须设置强密钥")
     ALGORITHM: str = "HS256"

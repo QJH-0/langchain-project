@@ -259,3 +259,49 @@
 
 ## 其他阶段
 - 无
+
+## 项目启动审查修复 (2026-07-08)
+
+### 已完成任务
+- [x] 审查项目代码，发现影响启动的明显 bug 和问题
+- [x] 修复 app.py - opentelemetry jaeger 导入失败
+- [x] 修复 schemas/__init__.py - 导入不存在的模块
+- [x] 修复 api/v1/__init__.py - 导入不存在的模块
+- [x] 修复 workflow_engine.py - async_engine 导入错误 + PostgresSaver URL
+- [x] 创建缺失的依赖模块 (core/deps, core/dependencies, api/v1/auth, models/user)
+- [x] 补全缺失的 __init__.py 文件
+- [x] 修复 search.py API - 缺少 IndexStatusResponse 导入
+- [x] 修复 workflows.py API - _add_execution_status 缺少 async
+- [x] 修复 pyproject.toml - 添加缺失依赖 (jaeger, psycopg, aiosqlite)
+- [x] 修复 Dockerfile - README.md 和源码复制顺序
+- [x] 修复 alembic/env.py - 使用同步数据库 URL
+- [x] 修复 db/session.py - 根据 DATABASE_TYPE 动态构建 URL
+- [x] 修复 docker-compose.yml - celery_app 缺失、version 废弃字段
+- [x] 创建 core/celery_app.py 模块
+- [x] 将非关键问题记录到 bugs.md
+- [x] 验证 Python 应用创建成功
+- [x] 验证服务器启动和健康检查通过
+- [x] 验证 Docker Compose 配置语法
+- [x] 验证所有 Docker 挂载文件存在
+- [x] 更新 agent_memory 文档
+
+## 模块级代码审查修复 (2026-07-08)
+
+### 已完成任务
+- [x] 审查核心配置模块 (core/config.py, core/app.py, main.py)
+- [x] 审查数据库模块 (db/session.py, models/)
+- [x] 审查 API 模块 (api/v1/)
+- [x] 审查服务模块 (services/)
+- [x] 审查 schemas 模块
+- [x] 审查部署相关文件 (Dockerfile, docker-compose.yml)
+- [x] 修复 schemas/search.py Pydantic v1 语法 (min_items/max_items → min_length/max_length)
+- [x] 修复 app.py /metrics 端点使用空 CollectorRegistry
+- [x] 修复 main.py 硬编码 host/port
+- [x] 修复 workflows.py trigger_type 字段不存在 + 后台任务 db session 关闭问题
+- [x] 修复 rag_chat_service.py hybrid_search 调用参数错误
+- [x] 修复 search.py SSE 错误消息 JSON 转义问题
+- [x] 修复 search_service.py hybrid_search 未真正并行执行
+- [x] 修复 search_service.py full_text_search/vector_search 过滤不支持范围查询
+- [x] 修复 mcp.py count 查询效率问题
+- [x] 修复 chat_service.py usage_date 存储类型不匹配
+- [x] 更新 agent_memory 文档 (bugs.md, changelog.md, progress.md)

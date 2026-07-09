@@ -24,6 +24,7 @@ from wxai.schemas.search import (
     ChatSessionListResponse,
     ChatHistoryResponse,
     IndexCreateRequest,
+    IndexStatusResponse,
     IndexStatsResponse,
 )
 from wxai.services.search_service import es_service
@@ -180,7 +181,8 @@ async def chat_stream(
                 
         except Exception as e:
             logger.error("Chat stream failed", error=str(e))
-            yield f"data: {{\"type\": \"error\", \"error\": \"{str(e)}\"}}\n\n"
+            import json as _json
+            yield f"data: {_json.dumps({'type': 'error', 'error': str(e)})}\n\n"
     
     return StreamingResponse(generate(), media_type="text/event-stream")
 
