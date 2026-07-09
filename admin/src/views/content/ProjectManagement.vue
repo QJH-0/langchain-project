@@ -12,23 +12,31 @@
     </div>
 
     <el-table :data="projects" v-loading="loading" style="width: 100%; margin-top: 20px">
-      <el-table-column prop="title" label="项目名称" min-width="200" />
+      <el-table-column prop="title" label="项目名称" min-width="200" show-overflow-tooltip />
       <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip />
       <el-table-column prop="tech_stack" label="技术栈" width="200">
         <template #default="{ row }">
-          <el-tag v-for="tech in row.tech_stack" :key="tech" size="small" style="margin-right: 4px">
+          <el-tag v-for="tech in (row.tech_stack || []).slice(0, 3)" :key="tech" size="small" style="margin-right: 4px">
             {{ tech }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="is_featured" label="精选" width="80">
+      <el-table-column prop="featured" label="精选" width="80">
         <template #default="{ row }">
-          <el-tag :type="row.is_featured ? 'success' : 'info'">
-            {{ row.is_featured ? '是' : '否' }}
+          <el-tag :type="row.featured ? 'success' : 'info'" size="small">
+            {{ row.featured ? '是' : '否' }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="created_at" label="创建时间" width="180" />
+      <el-table-column prop="status" label="状态" width="100">
+        <template #default="{ row }">
+          <el-tag :type="getStatusType(row.status)">{{ getStatusLabel(row.status) }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column prop="stars" label="Stars" width="80" />
+      <el-table-column prop="created_at" label="创建时间" width="180">
+        <template #default="{ row }">{{ formatDate(row.created_at) }}</template>
+      </el-table-column>
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button type="primary" link size="small" @click="handleEdit(row)">编辑</el-button>
@@ -53,17 +61,23 @@
         <el-form-item label="项目名称" prop="title">
           <el-input v-model="form.title" placeholder="请输入项目名称" />
         </el-form-item>
+        <el-form-item label="Slug" prop="slug">
+          <el-input v-model="form.slug" placeholder="URL 标识（留空自动生成）" />
+        </el-form-item>
         <el-form-item label="描述" prop="description">
           <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请输入描述" />
         </el-form-item>
         <el-form-item label="技术栈" prop="tech_stack">
-          <el-select v-model="form.tech_stack" multiple placeholder="请选择技术栈" style="width: 100%">
-            <el-option label="Vue" value="vue" />
-            <el-option label="React" value="react" />
-            <el-option label="Python" value="python" />
-            <el-option label="FastAPI" value="fastapi" />
-            <el-option label="PostgreSQL" value="postgresql" />
-            <el-option label="Redis" value="redis" />
+          <el-select v-model="form.tech_stack" multiple filterable allow-create default-first-option
+            placeholder="请输入技术栈（回车确认）" style="width: 100%">
+            <el-option label="Vue" value="Vue" />
+            <el-option label="React" value="React" />
+            <el-option label="Python" value="Python" />
+            <el-option label="FastAPI" value="FastAPI" />
+            <el-option label="PostgreSQL" value="PostgreSQL" />
+            <el-option label="Redis" value="Redis" />
+            <el-option label="TypeScript" value="TypeScript" />
+            <el-option label="Vite" value="Vite" />
           </el-select>
         </el-form-item>
         <el-form-item label="GitHub URL" prop="github_url">
@@ -72,13 +86,26 @@
         <el-form-item label="Demo URL" prop="demo_url">
           <el-input v-model="form.demo_url" placeholder="请输入 Demo URL" />
         </el-form-item>
-        <el-form-item label="精选" prop="is_featured">
-          <el-switch v-model="form.is_featured" />
+        <el-form-item label="封面 URL" prop="cover_url">
+          <el-input v-model="form.cover_url" placeholder="请输入封面图片 URL" />
+        </el-form-item>
+        <el-form-item label="Stars" prop="stars">
+          <el-input-number v-model="form.stars" :min="0" />
+        </el-form-item>
+        <el-form-item label="精选" prop="featured">
+          <el-switch v-model="form.featured" />
+        </el-form-item>
+        <el-form-item label="状态" prop="status">
+          <el-radio-group v-model="form.status">
+            <el-radio label="draft">草稿</el-radio>
+            <el-radio label="published">已发布</el-radio>
+            <el-radio label="archived">已归档</el-radio>
+          </el-radio-group>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit">确定</el-button>
+        <el-button type="primary" @click="handleSubmit" :loading="submitting">确定</el-button>
       </template>
     </el-dialog>
   </div>
@@ -88,8 +115,10 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
+import { projectApi } from '@/api'
 
 const loading = ref(false)
+const submitting = ref(false)
 const projects = ref<any[]>([])
 const dialogVisible = ref(false)
 const dialogTitle = ref('新建项目')
@@ -102,13 +131,17 @@ const pagination = reactive({
 })
 
 const form = reactive({
-  id: '',
+  id: null as number | null,
   title: '',
+  slug: '',
   description: '',
-  tech_stack: [],
+  tech_stack: [] as string[],
   github_url: '',
   demo_url: '',
-  is_featured: false
+  cover_url: '',
+  stars: 0,
+  featured: false,
+  status: 'draft'
 })
 
 const rules = {
@@ -116,30 +149,48 @@ const rules = {
   description: [{ required: true, message: '请输入描述', trigger: 'blur' }]
 }
 
+const getStatusType = (status: string) => {
+  const map: Record<string, string> = {
+    published: 'success',
+    draft: 'info',
+    archived: 'warning'
+  }
+  return map[status] || 'info'
+}
+
+const getStatusLabel = (status: string) => {
+  const map: Record<string, string> = {
+    published: '已发布',
+    draft: '草稿',
+    archived: '已归档'
+  }
+  return map[status] || status
+}
+
+const formatDate = (dateStr: string) => {
+  if (!dateStr) return '-'
+  return new Date(dateStr).toLocaleString('zh-CN')
+}
+
+const slugify = (text: string) => {
+  return text
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_]+/g, '-')
+    .trim() || `project-${Date.now()}`
+}
+
 const loadProjects = async () => {
   loading.value = true
   try {
-    projects.value = [
-      {
-        id: '1',
-        title: 'WXAI 智能内容平台',
-        description: '基于 LangGraph 的多代理新闻聚合系统',
-        tech_stack: ['Python', 'FastAPI', 'Vue', 'PostgreSQL'],
-        is_featured: true,
-        created_at: '2026-07-08 10:00:00'
-      },
-      {
-        id: '2',
-        title: '个人博客系统',
-        description: '基于 Vue 3 的个人博客系统',
-        tech_stack: ['Vue', 'TypeScript', 'Vite'],
-        is_featured: true,
-        created_at: '2026-07-07 15:30:00'
-      }
-    ]
-    pagination.total = 15
+    const res = await projectApi.list({
+      page: pagination.page,
+      page_size: pagination.pageSize,
+    })
+    projects.value = res?.items || []
+    pagination.total = res?.total || 0
   } catch (error) {
-    ElMessage.error('加载失败')
+    console.error('加载项目失败:', error)
   } finally {
     loading.value = false
   }
@@ -148,32 +199,47 @@ const loadProjects = async () => {
 const handleCreate = () => {
   dialogTitle.value = '新建项目'
   Object.assign(form, {
-    id: '',
+    id: null,
     title: '',
+    slug: '',
     description: '',
     tech_stack: [],
     github_url: '',
     demo_url: '',
-    is_featured: false
+    cover_url: '',
+    stars: 0,
+    featured: false,
+    status: 'draft'
   })
   dialogVisible.value = true
 }
 
 const handleEdit = (row: any) => {
   dialogTitle.value = '编辑项目'
-  Object.assign(form, row)
+  Object.assign(form, {
+    id: row.id,
+    title: row.title || '',
+    slug: row.slug || '',
+    description: row.description || '',
+    tech_stack: row.tech_stack || [],
+    github_url: row.github_url || '',
+    demo_url: row.demo_url || '',
+    cover_url: row.cover_url || '',
+    stars: row.stars || 0,
+    featured: row.featured || false,
+    status: row.status || 'draft'
+  })
   dialogVisible.value = true
 }
 
-const handleDelete = async (_row: any) => {
+const handleDelete = async (row: any) => {
   try {
-    await ElMessageBox.confirm('确定要删除这个项目吗？', '提示', {
-      type: 'warning'
-    })
+    await ElMessageBox.confirm(`确定要删除项目 "${row.title}" 吗？`, '提示', { type: 'warning' })
+    await projectApi.delete(row.id)
     ElMessage.success('删除成功')
     loadProjects()
   } catch (error) {
-    // 用户取消
+    if (error !== 'cancel') ElMessage.error('删除失败')
   }
 }
 
@@ -183,11 +249,37 @@ const handleRefresh = () => {
 
 const handleSubmit = async () => {
   if (!formRef.value) return
-  await formRef.value.validate((valid: boolean) => {
-    if (valid) {
-      ElMessage.success('保存成功')
+  await formRef.value.validate(async (valid: boolean) => {
+    if (!valid) return
+    submitting.value = true
+    try {
+      const slug = form.slug || slugify(form.title)
+      const data = {
+        title: form.title,
+        slug,
+        description: form.description,
+        tech_stack: form.tech_stack,
+        github_url: form.github_url || undefined,
+        demo_url: form.demo_url || undefined,
+        cover_url: form.cover_url || undefined,
+        stars: form.stars,
+        featured: form.featured,
+        status: form.status,
+        visible: true,
+      }
+      if (form.id) {
+        await projectApi.update(form.id, data)
+        ElMessage.success('更新成功')
+      } else {
+        await projectApi.create(data)
+        ElMessage.success('创建成功')
+      }
       dialogVisible.value = false
       loadProjects()
+    } catch (error: any) {
+      ElMessage.error(error?.message || '保存失败')
+    } finally {
+      submitting.value = false
     }
   })
 }

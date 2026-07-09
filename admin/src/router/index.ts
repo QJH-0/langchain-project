@@ -65,15 +65,6 @@ export const constantRoutes: RouteRecordRaw[] = [
         }
       },
       {
-        path: 'wechat',
-        name: 'Wechat',
-        component: () => import('@/views/wechat/index.vue'),
-        meta: {
-          title: '微信管理',
-          icon: 'chat-dot-round'
-        }
-      },
-      {
         path: 'mcp',
         name: 'Mcp',
         component: () => import('@/views/mcp/index.vue'),

@@ -257,6 +257,56 @@
 - [x] 创建全链路集成测试脚本
 - [x] Git 提交（创建 feature/phase-13-integration 分支、提交代码）
 
+## 数据模型与 API 文档完善（已完成 ✅）
+
+### 已完成任务
+- [x] 生成数据模型文档 docs/DATA_MODEL.md（覆盖 25 个数据实体）
+- [x] 生成 API 参考文档 docs/API_REFERENCE.md（覆盖 16 个模块）
+- [x] 创建内容管理模型（Blog, Category, Tag, blog_tags, Project, Page, File）
+- [x] 创建新闻采集模型（NewsSource, NewsArticle）
+- [x] 创建 AI 处理模型（PromptTemplate, AIModelConfig）
+- [x] 创建内容管理 Schema（分类/标签/博客/项目/页面/文件）
+- [x] 创建新闻采集 Schema
+- [x] 创建 AI 处理 Schema（Prompt 模板/模型配置/内容生成/审核）
+- [x] 更新 User 模型（添加 avatar_url, bio, daily_ai_quota, blogs 关系）
+- [x] 完善 Blog API（从 stub 升级为完整数据库实现）
+- [x] 完善 Project API（从 stub 升级为完整数据库实现）
+- [x] 创建数据库迁移文件（012_add_content_news_ai_models）
+- [x] 更新 models/__init__.py 和 schemas/__init__.py
+- [x] 更新 agent_memory 文档
+
+## 前后端联调测试 (2026-07-09)
+
+### 已完成任务
+
+#### 后端修复
+- [x] 切换数据库到 SQLite 用于本地测试（修改 `.env` 中 `DATABASE_TYPE=sqlite`）
+- [x] 修复 `get_current_user_optional` 的 JWT 解析逻辑（从 Header 提取用户信息）
+- [x] 修复 `NewsArticle.metadata` 字段与 SQLAlchemy 保留字冲突（重命名为 `extra_metadata`）
+- [x] 移除 `passlib` 依赖，直接使用 `bcrypt` 解决与 bcrypt 5.0 不兼容的哈希错误
+- [x] 修复 SQLite 异步模式下 `pool_pre_ping` 导致的 `MissingGreenlet` 错误
+- [x] 修复 `blogs.py` 博客详情浏览量增加逻辑（使用 `BackgroundTasks` + 独立 session 异步处理）
+- [x] 修复 `workflows.py` 路由冲突（`/{workflow_id}` 拦截 `/templates` 和 `/executions`，改用 `/{workflow_id:int}` 路径转换器）
+- [x] 初始化数据库并插入种子数据（`scripts/seed_data.py`）
+
+#### 前后端联调验证
+- [x] 后端服务器启动正常（`http://localhost:8000`）
+- [x] Frontend 开发服务器启动正常（Vite 代理 `http://localhost:3000`）
+- [x] Admin 开发服务器启动正常（Vite 代理 `http://localhost:3002`）
+- [x] 认证接口：login / me / refresh / logout ✅
+- [x] 博客接口：list / detail / popular / latest / related / create / update / delete / status ✅
+- [x] 项目接口：list / detail / featured / create / update / delete ✅
+- [x] 分类接口：list / detail / create / update / delete ✅
+- [x] 标签接口：list / popular / create / delete ✅
+- [x] 新闻接口：sources list / articles list / article detail ✅
+- [x] AI 接口：models list / prompts list ✅
+- [x] 工作流接口：list / templates / executions ✅
+- [x] Vite 代理联调：frontend (3000) 和 admin (3002) 均可正常访问后端 API ✅
+
+#### 已知限制（非 Bug）
+- [ ] 搜索接口需要 Elasticsearch（本地未启动，返回 500 连接错误）
+- [ ] MCP 接口需要 `langchain-mcp-adapters`（未安装，路由未注册）
+
 ## 其他阶段
 - 无
 
@@ -305,3 +355,40 @@
 - [x] 修复 mcp.py count 查询效率问题
 - [x] 修复 chat_service.py usage_date 存储类型不匹配
 - [x] 更新 agent_memory 文档 (bugs.md, changelog.md, progress.md)
+
+## 前后端集成修复 (2026-07-09)
+
+### 已完成任务
+
+#### 后端 API 路由实现
+- [x] 实现分类管理 API（categories.py — CRUD + 列表）
+- [x] 实现标签管理 API（tags.py — CRUD + 热门标签）
+- [x] 实现新闻采集 API（news.py — 数据源管理 + 文章列表/处理/发布）
+- [x] 实现 AI 处理 API（ai.py — 模型配置 + Prompt 模板 + 内容生成/审核）
+- [x] 添加 MCP JSON 配置导入/导出端点（mcp.py — /import, /import/file, /export）
+- [x] 移除微信发布功能（只做内容爬取 + 文章生成）
+- [x] 完善 Blog API（从 stub 升级为完整数据库实现）
+- [x] 完善 Project API（从 stub 升级为完整数据库实现）
+- [x] 创建数据库假数据种子脚本（scripts/seed_data.py）
+
+#### 前台 Frontend 修复
+- [x] 修复 blog.ts Blog 接口类型与后端 BlogResponse 一致（excerpt→summary, cover_image→cover_url, author_name→created_by）
+- [x] 修复 project.ts Project 接口类型与后端 ProjectResponse 一致（cover_image→cover_url, is_featured→featured, sort_order→order_index）
+- [x] 修复 BlogCard.vue 字段名（cover_image→cover_url, excerpt→summary）
+- [x] 修复 ProjectCard.vue 字段名（cover_image→cover_url）
+- [x] 修复 BlogDetail.vue 字段名和响应处理（cover_url, 移除 author_name 引用）
+- [x] 修复 ProjectDetail.vue 字段名（cover_url）
+
+#### 后台管理 Admin 修复
+- [x] BlogManagement.vue — 替换 mock 数据为真实 blogApi 调用（CRUD + 发布 + 分类/标签动态加载）
+- [x] ProjectManagement.vue — 替换 mock 数据为真实 projectApi 调用（CRUD + 精选/状态管理）
+- [x] Settings/index.vue — 实现系统设置页面（AI 模型配置 CRUD + Prompt 模板 CRUD + 系统信息 + 健康检查）
+- [x] Dashboard — 真实 API 调用（统计卡片 + 最近文章）
+- [x] News — 真实 API 调用（文章列表/筛选/详情/AI处理/发布）
+- [x] MCP — 真实 API 调用（Server 管理 + JSON 导入/导出 + 调用日志）
+- [x] Tasks — 真实工作流 API 调用（带 mock 后备）
+- [x] 添加 Vite 代理 /health 端点
+
+#### API 文档
+- [x] 重写 API_REFERENCE.md 使其与实际后端实现匹配
+- [x] 生成 DATA_MODEL.md 数据模型文档

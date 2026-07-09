@@ -1,23 +1,25 @@
 import apiClient from './client'
 
 export interface Blog {
-  id: string
+  id: number
   title: string
   slug: string
+  summary?: string
   content: string
-  excerpt: string
-  cover_image?: string
-  author_id: string
-  author_name: string
-  category_id?: string
+  category_id?: number
   category_name?: string
   tags: string[]
+  cover_url?: string
   status: 'draft' | 'published' | 'archived'
+  visible: boolean
   view_count: number
   reading_time: number
+  seo_title?: string
+  seo_description?: string
   published_at?: string
-  created_at: string
-  updated_at: string
+  created_by?: number
+  created_at?: string
+  updated_at?: string
 }
 
 export interface BlogListResponse {
@@ -55,7 +57,7 @@ export const blogApi = {
   },
 
   // 获取相关博客
-  getRelated: (blogId: string, limit: number = 3) => {
+  getRelated: (blogId: number, limit: number = 3) => {
     return apiClient.get<Blog[]>(`/blogs/${blogId}/related`, { params: { limit } })
   }
 }

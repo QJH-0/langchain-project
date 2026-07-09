@@ -48,9 +48,9 @@
       </header>
 
       <!-- Cover Image -->
-      <div v-if="project.cover_image" class="mb-8">
+      <div v-if="project.cover_url" class="mb-8">
         <img
-          :src="project.cover_image"
+          :src="project.cover_url"
           :alt="project.title"
           class="w-full rounded-lg"
         />

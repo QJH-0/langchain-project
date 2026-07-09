@@ -23,17 +23,17 @@
         <div class="flex items-center space-x-4">
           <div class="flex items-center space-x-2">
             <div class="w-10 h-10 bg-primary-600 rounded-full flex items-center justify-center text-white font-bold">
-              {{ blog.author_name[0] }}
+              W
             </div>
-            <span class="text-gray-700 dark:text-gray-300">{{ blog.author_name }}</span>
+            <span class="text-gray-700 dark:text-gray-300">WXAI</span>
           </div>
         </div>
       </header>
 
       <!-- Cover Image -->
-      <div v-if="blog.cover_image" class="mb-8">
+      <div v-if="blog.cover_url" class="mb-8">
         <img
-          :src="blog.cover_image"
+          :src="blog.cover_url"
           :alt="blog.title"
           class="w-full rounded-lg"
         />

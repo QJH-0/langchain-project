@@ -187,15 +187,17 @@
    - **问题**：当前 auth 和 dependencies 为最小 stub 实现，无 JWT 解析逻辑
    - **建议**：后续集成完整认证系统
 
-6. **大量 API 模块未实现**
+6. ~~**大量 API 模块未实现**~~ ✅ 已修复
    - **位置**：`src/wxai/api/v1/`
    - **问题**：blogs, categories, comments, files, health, news, pages, projects, tags, users, ai, wechat 等 API 路由文件不存在
-   - **建议**：按需逐步实现
+   - **修复**：blogs.py ✅, projects.py ✅, categories.py ✅, tags.py ✅, news.py ✅, ai.py ✅, auth.py ✅, search.py ✅, workflows.py ✅, mcp.py ✅ 已全部实现。微信发布功能按需求暂停。pages/files/comments/users 模块待按需实现。
+   - **当前状态**：所有核心 API 模块已实现
 
-7. **大量 Schema 模块未实现**
+7. ~~**大量 Schema 模块未实现**~~ ✅ 已修复
    - **位置**：`src/wxai/schemas/`
    - **问题**：auth, blog, common, comment, file, health, news, page, project, user, prompt, ai_model, ai_task, wechat 等 Schema 文件不存在
-   - **建议**：按需逐步实现
+   - **修复**：已创建 content.py（博客/项目/分类/标签/页面/文件）、news.py（新闻）、ai.py（Prompt/模型/生成/审核）Schema 文件
+   - **当前状态**：workflow.py ✅, search.py ✅, mcp.py ✅, content.py ✅, news.py ✅, ai.py ✅ 已全部实现
 
 8. **alembic.ini 中硬编码数据库 URL**
    - **位置**：`alembic.ini` 第 60 行
@@ -268,3 +270,73 @@
 - 添加路由切换进度提示，集成 NProgress
 - 添加通用文件下载方法，支持 loading 和错误处理
 - 补充 ruoyi 工具函数，添加日期格式化、树形结构等常用函数
+
+### 前后端集成修复 (2026-07-09)
+
+#### 已修复问题
+1. ~~**前台 Blog/Project 接口类型与后端不匹配**~~ ✅ 已修复
+   - **问题**：前端 `Blog` 接口使用 `excerpt`/`cover_image`/`author_name`，后端返回 `summary`/`cover_url`/`created_by`
+   - **修复**：更新 `frontend/src/api/blog.ts` 和 `frontend/src/api/project.ts` 接口类型与后端 Schema 对齐
+
+2. ~~**后台管理 BlogManagement/ProjectManagement 使用 mock 数据**~~ ✅ 已修复
+   - **问题**：管理页面使用硬编码的模拟数据，未调用真实 API
+   - **修复**：重写为使用 `blogApi`/`projectApi` 进行 CRUD 操作
+
+3. ~~**后台管理 Settings 页面为空占位**~~ ✅ 已修复
+   - **问题**：系统设置页面只显示"功能开发中"
+   - **修复**：实现 AI 模型配置管理、Prompt 模板管理、系统信息展示和健康检查
+
+#### 待修复问题
+1. **PageManagement 仍使用 mock 数据**
+   - **位置**：`admin/src/views/content/PageManagement.vue`
+   - **问题**：后端无 Page API 路由（pages.py 未实现），前端仍使用模拟数据
+   - **建议**：后续按需实现 Page API 路由
+
+2. **完整认证系统未集成**
+   - **位置**：`src/wxai/api/v1/auth.py` / `src/wxai/core/dependencies.py`
+   - **问题**：当前 auth 和 dependencies 为最小 stub 实现，无 JWT 解析逻辑
+   - **建议**：后续集成完整认证系统（Phase 2 已实现，但当前为简化版）
+
+### 前后端联调测试修复 (2026-07-09)
+
+#### 已修复问题
+1. ~~**NewsArticle.metadata 字段与 SQLAlchemy 保留字冲突**~~ ✅ 已修复
+   - **位置**：`src/wxai/models/news.py`
+   - **问题**：`metadata` 是 SQLAlchemy 的保留属性名，导致 `InvalidRequestError`
+   - **修复**：将 Python 属性名重命名为 `extra_metadata`，保留数据库列名 `metadata`
+
+2. ~~**passlib 与 bcrypt 5.0 不兼容**~~ ✅ 已修复
+   - **位置**：`src/wxai/api/v1/auth.py`
+   - **问题**：`passlib` 内部调用了 `bcrypt.__about__`，在 bcrypt 5.0 中已被移除，导致密码哈希失败
+   - **修复**：移除 `passlib` 依赖，直接使用 `bcrypt.hashpw()` / `bcrypt.checkpw()`
+
+3. ~~**SQLite 异步模式下 pool_pre_ping 导致 MissingGreenlet**~~ ✅ 已修复
+   - **位置**：`src/wxai/db/session.py`
+   - **问题**：`pool_pre_ping=True` 在 SQLite 异步模式下触发同步 IO，导致 `MissingGreenlet` 错误
+   - **修复**：对 SQLite 禁用 `pool_pre_ping`
+
+4. ~~**get_current_user_optional 不解析 JWT**~~ ✅ 已修复
+   - **位置**：`src/wxai/core/dependencies.py`
+   - **问题**：`get_current_user_optional` 函数体为空，不解析 JWT token，导致所有需要认证的接口返回 401
+   - **修复**：补全 JWT 解析逻辑，从 Authorization Header 提取 Bearer token 并解析用户信息
+
+5. ~~**博客详情浏览量增加导致 500 错误**~~ ✅ 已修复
+   - **位置**：`src/wxai/api/v1/blogs.py`
+   - **问题**：在请求级 session 中 `commit()` 后 ORM 对象属性过期，访问 `blog.view_count` 等属性触发 lazy load，在异步模式下导致 `MissingGreenlet`
+   - **修复**：使用 `BackgroundTasks` + 独立 `async_session()` 异步执行 `UPDATE ... SET view_count = view_count + 1`，不阻塞响应
+
+6. ~~**工作流路由 /{workflow_id} 拦截 /templates 和 /executions**~~ ✅ 已修复
+   - **位置**：`src/wxai/api/v1/workflows.py`
+   - **问题**：`GET /{workflow_id}` 路由定义在 `GET /templates` 和 `GET /executions` 之前，导致 `GET /workflows/templates` 匹配到 `/{workflow_id}` 并因 `int` 类型验证失败返回 422
+   - **修复**：将 `/{workflow_id}` 改为 `/{workflow_id:int}` 路径转换器，确保只匹配整数路径段
+
+#### 已知限制（非 Bug）
+1. **搜索接口需要 Elasticsearch**
+   - **位置**：`src/wxai/api/v1/search.py`
+   - **问题**：ES 未启动时，搜索接口返回 500 连接错误
+   - **说明**：这是预期行为，ES 为外部依赖，需单独启动
+
+2. **MCP 接口需要 langchain-mcp-adapters**
+   - **位置**：`src/wxai/api/v1/__init__.py`
+   - **问题**：未安装 `langchain-mcp-adapters` 时，MCP 路由不会注册，`/api/v1/mcp/*` 返回 404
+   - **说明**：已用 try/except 优雅降级，安装依赖后自动注册

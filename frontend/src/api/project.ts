@@ -1,19 +1,25 @@
 import apiClient from './client'
 
 export interface Project {
-  id: string
+  id: number
   title: string
   slug: string
   description: string
-  cover_image?: string
+  content?: string
+  tech_stack: string[]
   github_url?: string
   demo_url?: string
-  tech_stack: string[]
+  cover_url?: string
+  status: 'draft' | 'published' | 'archived'
+  visible: boolean
+  featured: boolean
+  order_index: number
   stars: number
-  is_featured: boolean
-  sort_order: number
-  created_at: string
-  updated_at: string
+  start_date?: string
+  end_date?: string
+  published_at?: string
+  created_at?: string
+  updated_at?: string
 }
 
 export interface ProjectListResponse {

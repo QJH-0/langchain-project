@@ -19,7 +19,8 @@ DATABASE_URL = _build_database_url()
 engine = create_async_engine(
     DATABASE_URL,
     future=True,
-    pool_pre_ping=True,
+    # SQLite 不需要 pool_pre_ping，且在异步模式下会导致 MissingGreenlet 错误
+    pool_pre_ping=settings.DATABASE_TYPE != DatabaseType.SQLITE,
     pool_recycle=3600,
     echo=settings.DEBUG
 )

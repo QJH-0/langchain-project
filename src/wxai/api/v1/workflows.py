@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, or_, desc
+from sqlalchemy import select, and_, or_, desc, func
 
 from wxai.api.v1.auth import get_current_user
 from wxai.core.deps import get_db
@@ -99,7 +99,7 @@ async def list_workflows(
     workflows = result.scalars().all()
     
     # 获取总数
-    count_query = select(Workflow.__table__.count())
+    count_query = select(func.count()).select_from(Workflow)
     if conditions:
         count_query = count_query.where(and_(*conditions))
     total_result = await db.execute(count_query)
@@ -113,7 +113,7 @@ async def list_workflows(
     )
 
 
-@router.get("/{workflow_id}", response_model=WorkflowResponse)
+@router.get("/{workflow_id:int}", response_model=WorkflowResponse)
 async def get_workflow(
     workflow_id: int,
     db: AsyncSession = Depends(get_db),
@@ -133,7 +133,7 @@ async def get_workflow(
     return workflow
 
 
-@router.put("/{workflow_id}", response_model=WorkflowResponse)
+@router.put("/{workflow_id:int}", response_model=WorkflowResponse)
 async def update_workflow(
     workflow_id: int,
     workflow_data: WorkflowUpdate,
@@ -163,7 +163,7 @@ async def update_workflow(
     return workflow
 
 
-@router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{workflow_id:int}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_workflow(
     workflow_id: int,
     db: AsyncSession = Depends(get_db),
@@ -389,7 +389,7 @@ async def list_executions(
     executions = result.scalars().all()
     
     # 获取总数
-    count_query = select(WorkflowExecution.__table__.count())
+    count_query = select(func.count()).select_from(WorkflowExecution)
     if conditions:
         count_query = count_query.where(and_(*conditions))
     total_result = await db.execute(count_query)
@@ -661,7 +661,7 @@ async def list_templates(
     templates = result.scalars().all()
     
     # 获取总数
-    count_query = select(Workflow.__table__.count()).where(and_(*conditions))
+    count_query = select(func.count()).select_from(Workflow).where(and_(*conditions))
     total_result = await db.execute(count_query)
     total = total_result.scalar()
     

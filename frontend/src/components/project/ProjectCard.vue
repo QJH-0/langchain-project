@@ -1,8 +1,8 @@
 <template>
   <router-link :to="`/projects/${project.slug}`" class="card block hover:shadow-md transition-shadow">
-    <div v-if="project.cover_image" class="aspect-video w-full overflow-hidden rounded-t-lg">
+    <div v-if="project.cover_url" class="aspect-video w-full overflow-hidden rounded-t-lg">
       <img
-        :src="project.cover_image"
+        :src="project.cover_url"
         :alt="project.title"
         class="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
       />

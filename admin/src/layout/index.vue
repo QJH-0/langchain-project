@@ -27,10 +27,6 @@
           <el-icon><List /></el-icon>
           <span>任务管理</span>
         </el-menu-item>
-        <el-menu-item index="/wechat">
-          <el-icon><ChatDotRound /></el-icon>
-          <span>微信管理</span>
-        </el-menu-item>
         <el-menu-item index="/mcp">
           <el-icon><Connection /></el-icon>
           <span>MCP 管理</span>
@@ -82,7 +78,6 @@ import {
   Document,
   Reading,
   List,
-  ChatDotRound,
   Connection,
   Setting,
   Fold,

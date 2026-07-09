@@ -1,7 +1,13 @@
-"""MCP 集成 API 路由"""
+"""MCP 集成 API 路由
 
-from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+支持通过 JSON 配置文件批量导入 MCP Server（兼容 Claude Desktop / Cursor 的 mcpServers 格式）。
+"""
+
+import json
+from typing import Optional, Dict, Any, List
+from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 import structlog
 
@@ -23,7 +29,7 @@ from wxai.services.mcp_server_manager import MCPServerManager
 from wxai.services.mcp_tool_executor import MCPToolExecutor
 from wxai.services.mcp_tool_registry import MCPToolRegistry
 from wxai.models.mcp import MCPServerConfig, MCPToolCallLog
-from wxai.models.mcp import TransportType
+from wxai.models.mcp import TransportType, AuthType
 from sqlalchemy import select, and_, desc
 
 logger = structlog.get_logger(__name__)
@@ -274,3 +280,229 @@ async def get_call_log(log_id: int):
         if not log:
             raise HTTPException(status_code=404, detail="Log not found")
         return log
+
+
+# ==================== JSON 配置导入 ====================
+
+
+class MCPImportRequest(BaseModel):
+    """JSON 配置导入请求
+
+    兼容 Claude Desktop / Cursor 的 mcpServers 配置格式：
+
+    ```json
+    {
+      "mcpServers": {
+        "server-name": {
+          "command": "python",
+          "args": ["-m", "weather_server"],
+          "env": { "API_KEY": "xxx" }
+        },
+        "http-server": {
+          "url": "http://localhost:8080/sse",
+          "transport": "sse"
+        }
+      }
+    }
+    ```
+    """
+    mcpServers: Dict[str, Dict[str, Any]] = Field(
+        ..., description="MCP Server 配置字典"
+    )
+
+
+class MCPImportResult(BaseModel):
+    """单个 Server 导入结果"""
+    name: str
+    success: bool
+    message: str = ""
+    server_id: Optional[int] = None
+
+
+class MCPImportResponse(BaseModel):
+    """JSON 配置导入响应"""
+    total: int
+    success: int
+    failed: int
+    results: List[MCPImportResult] = []
+
+
+@router.post("/import", response_model=MCPImportResponse)
+async def import_servers_from_json(import_data: MCPImportRequest):
+    """从 JSON 配置批量导入 MCP Server
+
+    兼容 Claude Desktop / Cursor 的 mcpServers 配置格式。
+    支持两种传输方式：
+    - **StdIO**: 包含 `command` 和 `args` 字段
+    - **HTTP/SSE**: 包含 `url` 字段，可选 `transport` 字段（默认 sse）
+
+    请求体示例:
+    ```json
+    {
+      "mcpServers": {
+        "weather": {
+          "command": "python",
+          "args": ["-m", "weather_server"],
+          "env": { "API_KEY": "xxx" }
+        },
+        "remote-server": {
+          "url": "http://localhost:8080/sse",
+          "transport": "sse",
+          "headers": { "Authorization": "Bearer xxx" }
+        }
+      }
+    }
+    ```
+    """
+    results: List[MCPImportResult] = []
+    success_count = 0
+    failed_count = 0
+
+    for server_name, config in import_data.mcpServers.items():
+        try:
+            async with async_session() as db:
+                manager = MCPServerManager(db)
+
+                # 检查是否已存在同名 Server
+                existing = await manager.list_servers()
+                if any(s.name == server_name for s in existing):
+                    results.append(MCPImportResult(
+                        name=server_name,
+                        success=False,
+                        message=f"Server '{server_name}' 已存在",
+                    ))
+                    failed_count += 1
+                    continue
+
+                # 解析配置
+                command = config.get("command", "")
+                args_list = config.get("args", [])
+                if args_list:
+                    command = f"{command} {' '.join(args_list)}"
+
+                url = config.get("url")
+                env_vars = config.get("env")
+                transport = config.get("transport", "sse")
+
+                # 确定传输类型
+                if command:
+                    transport_type = TransportType.STDIO
+                elif url:
+                    if transport == "http":
+                        transport_type = TransportType.HTTP
+                    else:
+                        transport_type = TransportType.SSE
+                else:
+                    results.append(MCPImportResult(
+                        name=server_name,
+                        success=False,
+                        message="配置缺少 command 或 url 字段",
+                    ))
+                    failed_count += 1
+                    continue
+
+                # 解析认证配置
+                headers = config.get("headers", {})
+                auth_type = AuthType.NONE
+                auth_config = None
+                if headers:
+                    auth_header = headers.get("Authorization", "")
+                    if auth_header.startswith("Bearer "):
+                        auth_type = AuthType.BEARER_TOKEN
+                        auth_config = {"token": auth_header[7:]}
+                    elif auth_header.startswith("Basic "):
+                        auth_type = AuthType.BASIC_AUTH
+                        auth_config = {"raw": auth_header[6:]}
+                    elif "X-API-Key" in headers:
+                        auth_type = AuthType.API_KEY
+                        auth_config = {"key": headers["X-API-Key"], "header_name": "X-API-Key"}
+
+                description = config.get("description", f"Imported from JSON config: {server_name}")
+
+                server = await manager.create_server(
+                    name=server_name,
+                    transport_type=transport_type,
+                    command=command if command else None,
+                    url=url,
+                    env_vars=env_vars,
+                    auth_type=auth_type,
+                    auth_config=auth_config,
+                    description=description,
+                )
+
+                results.append(MCPImportResult(
+                    name=server_name,
+                    success=True,
+                    message="导入成功",
+                    server_id=server.id,
+                ))
+                success_count += 1
+
+        except Exception as e:
+            logger.error("Import MCP server failed", name=server_name, error=str(e))
+            results.append(MCPImportResult(
+                name=server_name,
+                success=False,
+                message=f"导入失败: {str(e)}",
+            ))
+            failed_count += 1
+
+    return MCPImportResponse(
+        total=len(import_data.mcpServers),
+        success=success_count,
+        failed=failed_count,
+        results=results,
+    )
+
+
+@router.post("/import/file", response_model=MCPImportResponse)
+async def import_servers_from_file(file: UploadFile = File(...)):
+    """从 JSON 文件批量导入 MCP Server
+
+    上传 JSON 配置文件，格式同 `/mcp/import` 端点的请求体。
+    """
+    try:
+        content = await file.read()
+        config_data = json.loads(content.decode("utf-8"))
+    except json.JSONDecodeError as e:
+        raise HTTPException(status_code=400, detail=f"JSON 解析失败: {str(e)}")
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"文件读取失败: {str(e)}")
+
+    if "mcpServers" not in config_data:
+        raise HTTPException(status_code=400, detail="配置文件缺少 mcpServers 字段")
+
+    import_request = MCPImportRequest(mcpServers=config_data["mcpServers"])
+    return await import_servers_from_json(import_request)
+
+
+@router.get("/export")
+async def export_servers_config():
+    """导出当前 MCP Server 配置为 JSON（兼容 Claude Desktop 格式）"""
+    async with async_session() as db:
+        manager = MCPServerManager(db)
+        servers = await manager.list_servers()
+
+        mcp_servers = {}
+        for s in servers:
+            config: Dict[str, Any] = {}
+
+            if s.transport_type == TransportType.STDIO and s.command:
+                parts = s.command.split(" ", 1)
+                config["command"] = parts[0]
+                if len(parts) > 1:
+                    config["args"] = parts[1].split(" ")
+                if s.env_vars:
+                    config["env"] = s.env_vars
+            elif s.url:
+                config["url"] = s.url
+                config["transport"] = s.transport_type.value
+                if s.env_vars:
+                    config["env"] = s.env_vars
+
+            if s.description:
+                config["description"] = s.description
+
+            mcp_servers[s.name] = config
+
+        return JSONResponse(content={"mcpServers": mcp_servers})

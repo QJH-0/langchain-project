@@ -1,8 +1,8 @@
 <template>
   <router-link :to="`/blogs/${blog.slug}`" class="card block hover:shadow-md transition-shadow">
-    <div v-if="blog.cover_image" class="aspect-video w-full overflow-hidden rounded-t-lg">
+    <div v-if="blog.cover_url" class="aspect-video w-full overflow-hidden rounded-t-lg">
       <img
-        :src="blog.cover_image"
+        :src="blog.cover_url"
         :alt="blog.title"
         class="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
       />
@@ -20,7 +20,7 @@
         {{ blog.title }}
       </h3>
       <p class="text-gray-600 dark:text-gray-400 text-sm line-clamp-2 mb-4">
-        {{ blog.excerpt }}
+        {{ blog.summary }}
       </p>
       <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
         <span>{{ blog.reading_time }} 分钟阅读</span>

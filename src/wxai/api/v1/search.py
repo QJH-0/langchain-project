@@ -38,12 +38,41 @@ router = APIRouter(prefix="/search", tags=["搜索与对话"])
 
 # ==================== 搜索相关API ====================
 
+
+@router.get("", response_model=SearchResponse)
+async def search_get(
+    query: str = Query(..., min_length=1, max_length=500),
+    type: Optional[str] = Query(None, description="内容类型: blog, project, news, all"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    current_user: Optional[dict] = Depends(get_current_user_optional),
+):
+    """全文搜索（GET 方式，兼容前端调用）"""
+    # 将 type 映射为 content_types
+    content_types = None
+    if type and type != "all":
+        content_types = [t.strip() for t in type.split(",") if t.strip() in ("blog", "project", "news")]
+
+    request = SearchRequest(
+        query=query,
+        content_types=content_types,
+        page=page,
+        page_size=page_size,
+    )
+    return await _do_search(request)
+
+
 @router.post("/query", response_model=SearchResponse)
 async def search(
     request: SearchRequest,
     current_user: Optional[dict] = Depends(get_current_user_optional)
 ):
-    """全文搜索"""
+    """全文搜索（POST 方式）"""
+    return await _do_search(request)
+
+
+async def _do_search(request: SearchRequest):
+    """搜索核心逻辑"""
     start_time = time.time()
     
     try:
@@ -138,13 +167,21 @@ async def search(
 
 @router.get("/suggestions", response_model=SearchSuggestionResponse)
 async def get_search_suggestions(
-    prefix: str = Query(..., min_length=1, max_length=100),
+    query: Optional[str] = Query(None, min_length=1, max_length=100, description="搜索关键词（前端传参）"),
+    prefix: Optional[str] = Query(None, min_length=1, max_length=100, description="前缀"),
     limit: int = Query(10, ge=1, le=50)
 ):
-    """获取搜索建议"""
+    """获取搜索建议
+
+    同时接受 query 和 prefix 参数，优先使用 query（兼容前端调用）。
+    """
+    keyword = query or prefix
+    if not keyword:
+        raise HTTPException(status_code=400, detail="必须提供 query 或 prefix 参数")
+
     try:
         await es_service.initialize()
-        suggestions = await es_service.get_suggestions(prefix, limit)
+        suggestions = await es_service.get_suggestions(keyword, limit)
         
         return SearchSuggestionResponse(
             suggestions=[

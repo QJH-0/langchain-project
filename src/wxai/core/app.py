@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 # OpenTelemetry 导入（可选，缺少依赖时降级）
 try:
@@ -135,7 +136,20 @@ def create_app() -> FastAPI:
         version="0.8.0",
         lifespan=lifespan,
     )
-    
+
+    # CORS 中间件
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:3000",   # frontend
+            "http://localhost:3001",   # admin
+            "http://localhost:5173",   # vite dev server (备用)
+        ],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
     # 注册 API 路由
     app.include_router(api_v1_router, prefix="/api/v1")
     

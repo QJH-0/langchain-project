@@ -1,5 +1,97 @@
 # 变更日志
 
+## 前后端联调测试 (2026-07-09)
+
+### 后端修复
+- 修复 `src/wxai/core/dependencies.py` — 补全 `get_current_user_optional` 的 JWT 解析逻辑
+- 修复 `src/wxai/models/news.py` — `metadata` 属性重命名为 `extra_metadata`（SQLAlchemy 保留字）
+- 修复 `src/wxai/api/v1/auth.py` — 移除 passlib，直接使用 bcrypt 解决 bcrypt 5.0 兼容问题
+- 修复 `src/wxai/db/session.py` — SQLite 禁用 `pool_pre_ping` 避免 MissingGreenlet
+- 修复 `src/wxai/api/v1/blogs.py` — 使用 `BackgroundTasks` + 独立 session 异步增加浏览量，解决 commit 后属性过期 500 错误
+- 修复 `src/wxai/api/v1/workflows.py` — `/{workflow_id}` 改为 `/{workflow_id:int}` 路径转换器，解决路由拦截 `/templates` 和 `/executions` 的问题
+
+### 环境配置
+- 修改 `.env` — `DATABASE_TYPE=sqlite` 用于本地快速测试
+
+### 测试验证
+- 初始化数据库并插入种子数据（8 篇博客、5 个项目、6 个分类、20 个标签、4 个新闻源、3 个 AI 模型、3 个 Prompt 模板）
+- 前后端 Vite 代理联调验证通过（frontend:3000 + admin:3002 → backend:8000）
+- 所有核心接口 CRUD 操作验证通过
+
+## 前后端集成修复 (2026-07-09)
+
+### 后端 API 路由实现
+- 新增 `src/wxai/api/v1/categories.py` — 分类管理 API（CRUD + 列表）
+- 新增 `src/wxai/api/v1/tags.py` — 标签管理 API（CRUD + 热门标签）
+- 新增 `src/wxai/api/v1/news.py` — 新闻采集 API（数据源管理 + 文章列表/处理/发布）
+- 新增 `src/wxai/api/v1/ai.py` — AI 处理 API（模型配置 + Prompt 模板 + 内容生成/审核）
+- 更新 `src/wxai/api/v1/mcp.py` — 添加 JSON 配置导入/导出端点（/import, /import/file, /export）
+- 更新 `src/wxai/api/v1/__init__.py` — 注册新模块路由，移除微信发布路由，MCP 路由可选注册
+- 更新 `src/wxai/api/v1/blogs.py` — 从 stub 升级为完整数据库实现
+- 更新 `src/wxai/api/v1/projects.py` — 从 stub 升级为完整数据库实现
+- 新增 `scripts/seed_data.py` — 数据库假数据种子脚本
+
+### 前台 Frontend 修复
+- 修复 `frontend/src/api/blog.ts` — Blog 接口类型与后端 BlogResponse 对齐（excerpt→summary, cover_image→cover_url, author_name→created_by, id: string→number）
+- 修复 `frontend/src/api/project.ts` — Project 接口类型与后端 ProjectResponse 对齐（cover_image→cover_url, is_featured→featured, sort_order→order_index, id: string→number）
+- 修复 `frontend/src/components/blog/BlogCard.vue` — 字段名 cover_image→cover_url, excerpt→summary
+- 修复 `frontend/src/components/project/ProjectCard.vue` — 字段名 cover_image→cover_url
+- 修复 `frontend/src/views/blog/BlogDetail.vue` — 字段名 cover_url，移除不存在的 author_name 引用
+- 修复 `frontend/src/views/project/ProjectDetail.vue` — 字段名 cover_url
+
+### 后台管理 Admin 修复
+- 重写 `admin/src/views/content/BlogManagement.vue` — 替换 mock 数据为真实 blogApi 调用（CRUD + 发布 + 分类/标签动态加载）
+- 重写 `admin/src/views/content/ProjectManagement.vue` — 替换 mock 数据为真实 projectApi 调用（CRUD + 精选/状态管理）
+- 重写 `admin/src/views/settings/index.vue` — 实现系统设置页面（AI 模型配置 CRUD + Prompt 模板 CRUD + 系统信息 + 健康检查）
+- 更新 `admin/src/views/dashboard/index.vue` — 真实 API 调用（统计卡片 + 最近文章）
+- 更新 `admin/src/views/news/index.vue` — 真实 API 调用（文章列表/筛选/详情/AI处理/发布）
+- 更新 `admin/src/views/mcp/index.vue` — 真实 API 调用（Server 管理 + JSON 导入/导出 + 调用日志）
+- 更新 `admin/src/views/tasks/index.vue` — 真实工作流 API 调用（带 mock 后备）
+- 更新 `admin/src/api/index.ts` — 添加 categoryApi, tagApi, newsApi, aiApi, mcpApi，移除微信相关 API
+- 更新 `admin/src/layout/index.vue` — 移除微信管理菜单项
+- 更新 `admin/vite.config.ts` — 添加 /health 代理
+
+### API 文档
+- 重写 `docs/API_REFERENCE.md` — 与实际后端实现匹配，遵循 API 文档最佳实践
+- 新增 `docs/DATA_MODEL.md` — 完整数据模型文档
+
+### 需求变更
+- 微信公众号发布功能暂时不实现，只做内容爬取 + 文章生成
+- MCP 功能按照导入 JSON 配置文件导入 MCP Server 的方式实现（兼容 Claude Desktop / Cursor 格式）
+
+## 数据模型与 API 文档完善 (2026-07-09)
+
+### 新增文档
+- `docs/DATA_MODEL.md` — 完整数据模型文档，覆盖全部 25 个数据实体
+- `docs/API_REFERENCE.md` — 完整 API 参考文档，覆盖 16 个模块的全部接口
+
+### 新增数据模型
+- `src/wxai/models/content.py` — 内容管理模型（Blog, Category, Tag, blog_tags, Project, Page, File）
+- `src/wxai/models/news.py` — 新闻采集模型（NewsSource, NewsArticle）
+- `src/wxai/models/ai.py` — AI 处理模型（PromptTemplate, AIModelConfig）
+
+### 新增 Schemas
+- `src/wxai/schemas/content.py` — 内容管理 Schema（分类/标签/博客/项目/页面/文件）
+- `src/wxai/schemas/news.py` — 新闻采集 Schema
+- `src/wxai/schemas/ai.py` — AI 处理 Schema（Prompt 模板/模型配置/内容生成/审核）
+
+### 修改文件
+- `src/wxai/models/user.py` — 添加 avatar_url, bio, daily_ai_quota 字段和 blogs 关系
+- `src/wxai/models/__init__.py` — 导入所有新模型
+- `src/wxai/schemas/__init__.py` — 导入所有新 Schema
+- `src/wxai/api/v1/blogs.py` — 从 stub 升级为完整数据库实现（CRUD + 列表 + 热门/最新 + 详情 + 相关推荐）
+- `src/wxai/api/v1/projects.py` — 从 stub 升级为完整数据库实现（CRUD + 列表 + 精选 + 详情）
+
+### 新增迁移
+- `alembic/versions/20260709_1000_012_add_content_news_ai_models.py` — 创建 12 个新表，为 users 表添加 3 个字段
+
+### 技术实现
+- Blog 模型支持分类（外键）、标签（多对多）、软删除、SEO 字段、阅读时间自动计算
+- Project 模型支持技术栈（JSON 数组）、精选/置顶、排序权重、时间线
+- NewsArticle 模型支持 AI 处理结果、微信发布状态、工作流状态持久化
+- 公开接口与管理接口分离，公开接口仅返回已发布且可见的内容
+- 前端兼容的 API 响应格式（BlogListResponse、ProjectListResponse）
+
 ## 模块级代码审查修复 (2026-07-08)
 
 ### 修复的运行时 Bug

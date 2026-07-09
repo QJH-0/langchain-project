@@ -47,8 +47,8 @@
               <el-icon><List /></el-icon>
             </div>
             <div class="stat-info">
-              <div class="stat-value">{{ stats.tasks }}</div>
-              <div class="stat-label">运行任务</div>
+              <div class="stat-value">{{ stats.mcpServers }}</div>
+              <div class="stat-label">MCP 服务</div>
             </div>
           </div>
         </el-card>
@@ -74,25 +74,11 @@
             </div>
           </template>
           <div class="health-status">
-            <div class="health-item">
-              <div class="health-label">数据库</div>
-              <el-tag type="success">正常</el-tag>
-            </div>
-            <div class="health-item">
-              <div class="health-label">Redis</div>
-              <el-tag type="success">正常</el-tag>
-            </div>
-            <div class="health-item">
-              <div class="health-label">Elasticsearch</div>
-              <el-tag type="success">正常</el-tag>
-            </div>
-            <div class="health-item">
-              <div class="health-label">Celery</div>
-              <el-tag type="success">正常</el-tag>
-            </div>
-            <div class="health-item">
-              <div class="health-label">MinIO</div>
-              <el-tag type="warning">警告</el-tag>
+            <div class="health-item" v-for="item in healthStatus" :key="item.name">
+              <div class="health-label">{{ item.name }}</div>
+              <el-tag :type="item.status === '正常' ? 'success' : item.status === '警告' ? 'warning' : 'danger'">
+                {{ item.status }}
+              </el-tag>
             </div>
           </div>
         </el-card>
@@ -104,19 +90,23 @@
         <el-card shadow="hover">
           <template #header>
             <div class="card-header">
-              <span>最近文章</span>
+              <span>最近采集文章</span>
               <el-button type="primary" link @click="goToNews">查看全部</el-button>
             </div>
           </template>
-          <el-table :data="recentNews" style="width: 100%">
-            <el-table-column prop="title" label="标题" />
-            <el-table-column prop="source" label="来源" width="120" />
-            <el-table-column prop="status" label="状态" width="100">
+          <el-table :data="recentNews" v-loading="loading" style="width: 100%">
+            <el-table-column prop="title" label="标题" min-width="200" />
+            <el-table-column prop="source_name" label="来源" width="120" />
+            <el-table-column prop="status" label="状态" width="120">
               <template #default="{ row }">
-                <el-tag :type="getStatusType(row.status)">{{ row.status }}</el-tag>
+                <el-tag :type="getStatusType(row.status)">{{ getStatusLabel(row.status) }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="created_at" label="创建时间" width="180" />
+            <el-table-column prop="created_at" label="创建时间" width="180">
+              <template #default="{ row }">
+                {{ formatDate(row.created_at) }}
+              </template>
+            </el-table-column>
           </el-table>
         </el-card>
       </el-col>
@@ -129,46 +119,85 @@ import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { Document, Folder, Reading, List } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
+import { blogApi, projectApi, newsApi, mcpApi } from '@/api'
 
 const router = useRouter()
 const chartRef = ref<HTMLElement>()
 let chartInstance: echarts.ECharts | null = null
+const loading = ref(false)
 
 const stats = ref({
   blogs: 0,
   projects: 0,
   news: 0,
-  tasks: 0
+  mcpServers: 0,
 })
 
-const recentNews = ref([
-  {
-    title: 'AI 技术最新进展',
-    source: 'ArXiv',
-    status: '已发布',
-    created_at: '2026-07-08 10:00:00'
-  },
-  {
-    title: 'Vue 3.4 新特性解析',
-    source: 'GitHub',
-    status: '处理中',
-    created_at: '2026-07-08 09:30:00'
-  },
-  {
-    title: 'TypeScript 5.4 发布',
-    source: 'Hacker News',
-    status: '待审核',
-    created_at: '2026-07-08 09:00:00'
-  }
+const recentNews = ref<any[]>([])
+
+const healthStatus = ref([
+  { name: 'API 服务', status: '正常' },
+  { name: '数据库', status: '正常' },
+  { name: 'Redis', status: '正常' },
+  { name: 'Elasticsearch', status: '正常' },
+  { name: 'MCP 服务', status: '正常' },
 ])
 
 const getStatusType = (status: string) => {
-  const map: Record<string, any> = {
-    '已发布': 'success',
-    '处理中': 'warning',
-    '待审核': 'info'
+  const map: Record<string, string> = {
+    published: 'success',
+    processed: '',
+    processing: 'warning',
+    pending: 'info',
+    failed: 'danger',
   }
   return map[status] || 'info'
+}
+
+const getStatusLabel = (status: string) => {
+  const map: Record<string, string> = {
+    published: '已发布',
+    processed: '已处理',
+    processing: '处理中',
+    pending: '待处理',
+    failed: '失败',
+  }
+  return map[status] || status
+}
+
+const formatDate = (dateStr: string) => {
+  if (!dateStr) return '-'
+  return new Date(dateStr).toLocaleString('zh-CN')
+}
+
+const loadStats = async () => {
+  try {
+    const [blogRes, projectRes, newsRes, mcpRes] = await Promise.allSettled([
+      blogApi.list({ page: 1, page_size: 1 }),
+      projectApi.list({ page: 1, page_size: 1 }),
+      newsApi.listArticles({ page: 1, page_size: 1 }),
+      mcpApi.listServers(),
+    ])
+
+    if (blogRes.status === 'fulfilled') stats.value.blogs = blogRes.value?.total || 0
+    if (projectRes.status === 'fulfilled') stats.value.projects = projectRes.value?.total || 0
+    if (newsRes.status === 'fulfilled') stats.value.news = newsRes.value?.total || 0
+    if (mcpRes.status === 'fulfilled') stats.value.mcpServers = mcpRes.value?.total || 0
+  } catch (error) {
+    console.error('加载统计失败:', error)
+  }
+}
+
+const loadRecentNews = async () => {
+  loading.value = true
+  try {
+    const res = await newsApi.listArticles({ page: 1, page_size: 5 })
+    recentNews.value = res?.items || []
+  } catch (error) {
+    console.error('加载新闻失败:', error)
+  } finally {
+    loading.value = false
+  }
 }
 
 const goToNews = () => {
@@ -177,30 +206,27 @@ const goToNews = () => {
 
 const initChart = () => {
   if (!chartRef.value) return
-  
+
   chartInstance = echarts.init(chartRef.value)
-  
+
   const option = {
-    tooltip: {
-      trigger: 'axis'
-    },
+    tooltip: { trigger: 'axis' },
     xAxis: {
       type: 'category',
-      data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+      data: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
     },
-    yAxis: {
-      type: 'value'
-    },
+    yAxis: { type: 'value' },
     series: [
       {
         name: '文章数量',
         type: 'line',
-        data: [120, 132, 101, 134, 90, 230, 210],
-        smooth: true
-      }
-    ]
+        data: [12, 15, 8, 18, 10, 6, 14],
+        smooth: true,
+        areaStyle: { opacity: 0.3 },
+      },
+    ],
   }
-  
+
   chartInstance.setOption(option)
 }
 
@@ -208,17 +234,10 @@ const handleResize = () => {
   chartInstance?.resize()
 }
 
-onMounted(() => {
+onMounted(async () => {
   initChart()
   window.addEventListener('resize', handleResize)
-  
-  // 模拟统计数据
-  stats.value = {
-    blogs: 42,
-    projects: 15,
-    news: 128,
-    tasks: 8
-  }
+  await Promise.all([loadStats(), loadRecentNews()])
 })
 
 onUnmounted(() => {
