@@ -1,5 +1,31 @@
 # 变更日志
 
+## 前后端联调测试修复 (2026-07-11)
+
+### 后端修复
+- 修复 `src/wxai/api/v1/blogs.py` — `update_blog` 和 `create_blog` 在 `flush()` 后访问 `updated_at`/`created_at` 等 server-side default 列触发 `MissingGreenlet` 错误（列被标记为过期后异步访问触发同步 IO）
+  - `update_blog`: 在 `_get_or_create_tags()` 调用前构建 `resp_data`，`updated_at` 使用 `datetime.utcnow()` 替代
+  - `create_blog`: 使用 `blog_data` 中的值构建响应，`created_at`/`updated_at` 使用 `datetime.utcnow()` 替代
+- 修复 `src/wxai/api/v1/projects.py` — `create_project` 和 `update_project` 的 `db.refresh()` 在异步模式下触发 `MissingGreenlet`
+  - `create_project`: 改用 `flush()` + 直接构建 `ProjectResponse`，移除 `db.refresh()`
+  - `update_project`: 在 `commit()` 前构建 `resp_data`，移除 `db.refresh()`
+- 修复 `src/wxai/api/v1/blogs.py` — `list_blogs` 支持 `status=all` 返回所有状态博客（管理后台用）
+- 修复 `src/wxai/api/v1/projects.py` — `list_projects` 新增 `status` 参数，支持 `status=all` 返回所有状态项目
+
+### 前端修复
+- 修复 `frontend/src/api/client.ts` — 响应拦截器适配后端直接返回数据格式（无 `code` 包装）
+  - 成功响应直接返回 `res.data`，兼容带 `code` 字段的响应
+  - HTTP 401/500 等错误从 `error.response.data.detail` 提取后端错误信息
+  - 登录接口的 401 不触发重定向（密码错误场景）
+- 修复 `admin/src/utils/request.ts` — 同上修复，适配后端直接返回数据格式
+- 修复 `admin/src/views/content/BlogManagement.vue` — 博客列表请求使用 `status=all` 获取所有状态博客
+- 修复 `admin/src/views/content/ProjectManagement.vue` — 项目列表请求使用 `status=all` 获取所有状态项目
+
+### 测试验证
+- 后端 API 全部验证通过：认证、博客 CRUD（含标签更新）、项目 CRUD、分类、标签、新闻、AI、工作流
+- 前后端 Vite 代理联调验证通过：frontend (3001) + admin (3002) → backend (8000)
+- PostgreSQL 数据库连接正常
+
 ## 前后端联调测试 (2026-07-09)
 
 ### 后端修复

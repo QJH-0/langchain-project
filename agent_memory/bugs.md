@@ -330,6 +330,32 @@
    - **问题**：`GET /{workflow_id}` 路由定义在 `GET /templates` 和 `GET /executions` 之前，导致 `GET /workflows/templates` 匹配到 `/{workflow_id}` 并因 `int` 类型验证失败返回 422
    - **修复**：将 `/{workflow_id}` 改为 `/{workflow_id:int}` 路径转换器，确保只匹配整数路径段
 
+#### 已修复问题
+1. ~~**博客更新（带标签）返回 500 Internal Server Error**~~ ✅ 已修复
+   - **位置**：`src/wxai/api/v1/blogs.py` — `update_blog`
+   - **问题**：`_get_or_create_tags()` 内部调用 `db.flush()` 创建新标签后，`blog.updated_at`（`onupdate=func.now()`）被标记为过期，异步模式下访问该属性触发同步 IO 导致 `MissingGreenlet`
+   - **修复**：在调用 `_get_or_create_tags()` 之前构建 `resp_data`，`updated_at` 使用 `datetime.utcnow()` 替代
+
+2. ~~**博客创建（带标签）可能返回 500**~~ ✅ 已修复
+   - **位置**：`src/wxai/api/v1/blogs.py` — `create_blog`
+   - **问题**：`db.flush()` 后 `blog.created_at`/`blog.updated_at`（server-side default）被标记为过期，异步访问触发 `MissingGreenlet`
+   - **修复**：使用 `blog_data` 中的值构建响应，时间戳使用 `datetime.utcnow()`
+
+3. ~~**项目创建/更新返回 500**~~ ✅ 已修复
+   - **位置**：`src/wxai/api/v1/projects.py` — `create_project` / `update_project`
+   - **问题**：`db.refresh()` 在异步模式下触发同步 IO 导致 `MissingGreenlet`
+   - **修复**：移除 `db.refresh()`，改用 `flush()` + 直接构建响应对象
+
+4. ~~**管理后台无法查看草稿/归档状态的博客和项目**~~ ✅ 已修复
+   - **位置**：`src/wxai/api/v1/blogs.py` — `list_blogs`；`src/wxai/api/v1/projects.py` — `list_projects`
+   - **问题**：公开接口默认仅返回 `status=published` 且 `visible=True` 的内容，管理后台无法查看草稿和归档内容
+   - **修复**：新增 `status=all` 参数支持，跳过状态和可见性过滤
+
+5. ~~**前端响应拦截器与后端响应格式不匹配**~~ ✅ 已修复
+   - **位置**：`frontend/src/api/client.ts`；`admin/src/utils/request.ts`
+   - **问题**：响应拦截器检查 `res.data.code`，但后端直接返回数据不带 `code` 包装；HTTP 401/500 错误不提取后端返回的 `detail` 错误信息
+   - **修复**：成功响应直接返回 `res.data`（兼容带 `code` 的格式）；错误响应从 `error.response.data.detail` 提取后端错误信息；登录接口的 401 不触发重定向
+
 #### 已知限制（非 Bug）
 1. **搜索接口需要 Elasticsearch**
    - **位置**：`src/wxai/api/v1/search.py`

@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from sqlalchemy import select, func, and_, or_, desc, asc, update
+from sqlalchemy import select, func, and_, or_, desc, asc, update, insert, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -126,12 +126,14 @@ async def list_blogs(
     # 构建基础查询条件
     conditions = [
         Blog.is_deleted == False,
-        Blog.visible == True,
     ]
 
-    # 公开接口默认只看已发布
+    # 公开接口默认只看已发布；status=all 返回所有状态（管理后台用）
     effective_status = status or "published"
-    conditions.append(Blog.status == effective_status)
+    if effective_status != "all":
+        conditions.append(Blog.status == effective_status)
+        # 公开接口仅返回可见文章（管理后台 status=all 时不限制 visible）
+        conditions.append(Blog.visible == True)
 
     if category_id is not None:
         conditions.append(Blog.category_id == category_id)
@@ -346,22 +348,49 @@ async def create_blog(
     db.add(blog)
     await db.flush()
 
-    # 处理标签
+    # flush 后保存 blog.id（autoincrement 由 RETURNING 返回，可安全访问）
+    blog_id = blog.id
+
+    # 处理标签（直接操作关联表，避免异步懒加载错误）
     if blog_data.tags:
         tags = await _get_or_create_tags(db, blog_data.tags)
-        blog.tags = tags
+        await db.execute(
+            blog_tags.insert().values([
+                {"blog_id": blog_id, "tag_id": tag.id} for tag in tags
+            ])
+        )
 
     await db.commit()
-    await db.refresh(blog)
 
-    # 重新加载关系
-    result = await db.execute(
-        select(Blog)
-        .options(selectinload(Blog.category), selectinload(Blog.tags))
-        .where(Blog.id == blog.id)
+    # 直接构建响应（flush 后 created_at/updated_at 因 server-side default 过期，
+    # 异步模式下访问会触发 MissingGreenlet，使用 datetime.utcnow() 替代）
+    category_name = None
+    if blog.category_id:
+        cat_result = await db.execute(select(Category.name).where(Category.id == blog.category_id))
+        category_name = cat_result.scalar_one_or_none()
+
+    now = datetime.utcnow()
+    return BlogResponse(
+        id=blog_id,
+        title=blog_data.title,
+        slug=blog_data.slug,
+        summary=blog_data.summary,
+        content=blog_data.content,
+        category_id=blog_data.category_id,
+        category_name=category_name,
+        tags=blog_data.tags,
+        cover_url=blog_data.cover_url,
+        status=blog_data.status,
+        visible=blog_data.visible,
+        view_count=0,
+        reading_time=_calc_reading_time(blog_data.content),
+        seo_title=blog_data.seo_title,
+        seo_description=blog_data.seo_description,
+        published_at=blog.published_at,
+        created_by=int(current_user.get("sub", 0)) if current_user else None,
+        created_at=now,
+        updated_at=now,
     )
-    blog = result.scalar_one()
-    return _blog_to_response(blog)
 
 
 @router.put("/{blog_id}", response_model=BlogResponse)
@@ -399,22 +428,48 @@ async def update_blog(
     if blog_data.status == "published" and not blog.published_at:
         blog.published_at = datetime.utcnow()
 
-    # 处理标签
+    # 在 flush 前保存响应数据（flush 后 onupdate=func.now() 列会过期，
+    # 异步模式下访问过期属性会触发同步 IO 导致 MissingGreenlet）
+    resp_data = {
+        "id": blog.id,
+        "title": blog.title,
+        "slug": blog.slug,
+        "summary": blog.summary,
+        "content": blog.content,
+        "category_id": blog.category_id,
+        "category_name": blog.category.name if blog.category else None,
+        "tags": tags_to_update if tags_to_update is not None else [t.name for t in blog.tags],
+        "cover_url": blog.cover_url,
+        "status": blog.status,
+        "visible": blog.visible,
+        "view_count": blog.view_count,
+        "reading_time": blog.reading_time,
+        "seo_title": blog.seo_title,
+        "seo_description": blog.seo_description,
+        "published_at": blog.published_at,
+        "created_by": blog.created_by,
+        "created_at": blog.created_at,
+        "updated_at": datetime.utcnow(),
+    }
+
+    # 处理标签（直接操作关联表，避免异步懒加载错误）
     if tags_to_update is not None:
         tags = await _get_or_create_tags(db, tags_to_update)
-        blog.tags = tags
+        # 先清除旧标签关联
+        await db.execute(
+            blog_tags.delete().where(blog_tags.c.blog_id == blog.id)
+        )
+        # 插入新标签关联
+        if tags:
+            await db.execute(
+                blog_tags.insert().values([
+                    {"blog_id": blog.id, "tag_id": tag.id} for tag in tags
+                ])
+            )
 
     await db.commit()
-    await db.refresh(blog)
 
-    # 重新加载
-    result = await db.execute(
-        select(Blog)
-        .options(selectinload(Blog.category), selectinload(Blog.tags))
-        .where(Blog.id == blog.id)
-    )
-    blog = result.scalar_one()
-    return _blog_to_response(blog)
+    return BlogResponse(**resp_data)
 
 
 @router.delete("/{blog_id}")
@@ -461,14 +516,29 @@ async def update_blog_status(
     if status_data.status == "published" and not blog.published_at:
         blog.published_at = datetime.utcnow()
 
-    await db.commit()
-    await db.refresh(blog)
+    # 在 commit 前保存需要的值（commit 后访问属性可能触发同步懒加载）
+    resp_data = {
+        "id": blog.id,
+        "title": blog.title,
+        "slug": blog.slug,
+        "summary": blog.summary,
+        "content": blog.content,
+        "category_id": blog.category_id,
+        "category_name": blog.category.name if blog.category else None,
+        "tags": [t.name for t in blog.tags] if blog.tags else [],
+        "cover_url": blog.cover_url,
+        "status": status_data.status,
+        "visible": blog.visible,
+        "view_count": blog.view_count,
+        "reading_time": blog.reading_time,
+        "seo_title": blog.seo_title,
+        "seo_description": blog.seo_description,
+        "published_at": blog.published_at,
+        "created_by": blog.created_by,
+        "created_at": blog.created_at,
+        "updated_at": blog.updated_at,
+    }
 
-    # 重新加载
-    result = await db.execute(
-        select(Blog)
-        .options(selectinload(Blog.category), selectinload(Blog.tags))
-        .where(Blog.id == blog.id)
-    )
-    blog = result.scalar_one()
-    return _blog_to_response(blog)
+    await db.commit()
+
+    return BlogResponse(**resp_data)

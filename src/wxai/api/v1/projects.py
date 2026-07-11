@@ -72,14 +72,19 @@ async def list_projects(
     page_size: int = Query(10, ge=1, le=100),
     tech_stack: Optional[str] = None,
     is_featured: Optional[bool] = None,
+    status: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
-    """获取项目列表（公开接口，仅返回已发布项目）"""
+    """获取项目列表（公开接口，默认仅返回已发布项目；status=all 返回所有）"""
     conditions = [
         Project.is_deleted == False,
-        Project.visible == True,
-        Project.status == "published",
     ]
+
+    # 公开接口默认只看已发布；status=all 返回所有状态（管理后台用）
+    effective_status = status or "published"
+    if effective_status != "all":
+        conditions.append(Project.status == effective_status)
+        conditions.append(Project.visible == True)
 
     if is_featured is not None:
         conditions.append(Project.featured == is_featured)
@@ -201,10 +206,34 @@ async def create_project(
         published_at=datetime.utcnow() if project_data.status == "published" else None,
     )
     db.add(project)
-    await db.commit()
-    await db.refresh(project)
+    await db.flush()
+    project_id = project.id
 
-    return _project_to_response(project)
+    await db.commit()
+
+    # 直接构建响应（避免 db.refresh() 在异步模式下触发 MissingGreenlet）
+    now = datetime.utcnow()
+    return ProjectResponse(
+        id=project_id,
+        title=project_data.title,
+        slug=project_data.slug,
+        description=project_data.description,
+        content=project_data.content,
+        tech_stack=project_data.tech_stack,
+        github_url=project_data.github_url,
+        demo_url=project_data.demo_url,
+        cover_url=project_data.cover_url,
+        status=project_data.status,
+        visible=project_data.visible,
+        featured=project_data.featured,
+        order_index=project_data.order_index,
+        stars=project_data.stars,
+        start_date=project_data.start_date,
+        end_date=project_data.end_date,
+        published_at=project.published_at,
+        created_at=now,
+        updated_at=now,
+    )
 
 
 @router.put("/{project_id}", response_model=ProjectResponse)
@@ -230,10 +259,32 @@ async def update_project(
     if project_data.status == "published" and not project.published_at:
         project.published_at = datetime.utcnow()
 
-    await db.commit()
-    await db.refresh(project)
+    # 在 commit 前保存响应数据（commit 后属性可能过期）
+    resp_data = {
+        "id": project.id,
+        "title": project.title,
+        "slug": project.slug,
+        "description": project.description,
+        "content": project.content,
+        "tech_stack": project.tech_stack or [],
+        "github_url": project.github_url,
+        "demo_url": project.demo_url,
+        "cover_url": project.cover_url,
+        "status": project.status,
+        "visible": project.visible,
+        "featured": project.featured,
+        "order_index": project.order_index,
+        "stars": project.stars,
+        "start_date": project.start_date,
+        "end_date": project.end_date,
+        "published_at": project.published_at,
+        "created_at": project.created_at,
+        "updated_at": datetime.utcnow(),
+    }
 
-    return _project_to_response(project)
+    await db.commit()
+
+    return ProjectResponse(**resp_data)
 
 
 @router.delete("/{project_id}")

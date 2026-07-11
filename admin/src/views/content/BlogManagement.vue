@@ -161,7 +161,7 @@ const loadBlogs = async () => {
     const res = await blogApi.list({
       page: pagination.page,
       page_size: pagination.pageSize,
-      status: undefined,
+      status: 'all',
     })
     blogs.value = res?.items || []
     pagination.total = res?.total || 0

@@ -44,7 +44,8 @@ class MCPServerConfig(Base):
     
     # 连接配置
     transport_type: Mapped[str] = mapped_column(
-        SQLEnum(TransportType), nullable=False, comment="传输类型"
+        SQLEnum(TransportType, values_callable=lambda x: [e.value for e in x]),
+        nullable=False, comment="传输类型"
     )
     command: Mapped[Optional[str]] = mapped_column(Text, comment="StdIO 命令")
     url: Mapped[Optional[str]] = mapped_column(String(500), comment="HTTP/SSE URL")
@@ -52,13 +53,15 @@ class MCPServerConfig(Base):
     
     # 认证配置
     auth_type: Mapped[str] = mapped_column(
-        SQLEnum(AuthType), default=AuthType.NONE, comment="认证类型"
+        SQLEnum(AuthType, values_callable=lambda x: [e.value for e in x]),
+        default=AuthType.NONE, comment="认证类型"
     )
     auth_config: Mapped[Optional[dict]] = mapped_column(JSON, comment="认证配置（token、api_key、username/password等）")
     
     # 状态
     status: Mapped[str] = mapped_column(
-        SQLEnum(ServerStatus), default=ServerStatus.INACTIVE, comment="Server 状态"
+        SQLEnum(ServerStatus, values_callable=lambda x: [e.value for e in x]),
+        default=ServerStatus.INACTIVE, comment="Server 状态"
     )
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, comment="是否启用")
     

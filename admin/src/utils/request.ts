@@ -74,45 +74,64 @@ apiClient.interceptors.request.use(
 // 响应拦截器
 apiClient.interceptors.response.use(
   (res) => {
-    const code = res.data.code || 200
-    const msg = errorCode[code as keyof typeof errorCode] || res.data.msg || errorCode['default']
-
+    // 后端直接返回数据（无 code 包装），HTTP 200 即为成功
     if (res.request.responseType === 'blob' || res.request.responseType === 'arraybuffer') {
       return res.data
     }
+    // 兼容带 code 字段的响应格式
+    const code = res.data?.code
+    if (code !== undefined && code !== 200) {
+      const msg = errorCode[code as keyof typeof errorCode] || res.data.msg || errorCode['default']
+      if (code === 401) {
+        if (!isRelogin.show) {
+          isRelogin.show = true
+          ElMessage.error('登录状态已过期，请重新登录')
+          removeToken()
+          removeRefreshToken()
+          isRelogin.show = false
+          window.location.href = '/login'
+        }
+        return Promise.reject('无效的会话，或者会话已过期，请重新登录。')
+      }
+      ElMessage.error(msg)
+      return Promise.reject(new Error(msg))
+    }
+    return Promise.resolve(res.data)
+  },
+  (error) => {
+    console.log('err' + error)
+    // 处理 HTTP 错误状态码
+    const status = error.response?.status
+    const detail = error.response?.data?.detail
 
-    if (code === 401) {
+    if (status === 401) {
+      // 登录接口的 401 是密码错误，不需要重定向
+      const isLoginRequest = error.config?.url?.includes('/auth/login')
+      if (isLoginRequest) {
+        ElMessage.error(detail || '用户名或密码错误')
+        return Promise.reject(new Error(detail || '用户名或密码错误'))
+      }
       if (!isRelogin.show) {
         isRelogin.show = true
-        ElMessage.error('登录状态已过期，请重新登录')
+        ElMessage.error(detail || '登录状态已过期，请重新登录')
         removeToken()
         removeRefreshToken()
         isRelogin.show = false
         window.location.href = '/login'
       }
       return Promise.reject('无效的会话，或者会话已过期，请重新登录。')
-    } else if (code === 500) {
-      ElMessage.error(msg)
-      return Promise.reject(new Error(msg))
-    } else if (code === 601) {
-      ElMessage.error(msg)
-      return Promise.reject(new Error(msg))
-    } else if (code !== 200) {
-      ElMessage.error(msg)
-      return Promise.reject('error')
-    } else {
-      return Promise.resolve(res.data)
     }
-  },
-  (error) => {
-    console.log('err' + error)
+
     let { message: msg } = error
-    if (msg === 'Network Error') {
+    if (detail) {
+      // 使用后端返回的具体错误信息
+      msg = typeof detail === 'string' ? detail : JSON.stringify(detail)
+    } else if (msg === 'Network Error') {
       msg = '后端接口连接异常'
-    } else if (msg.includes('timeout')) {
+    } else if (msg?.includes('timeout')) {
       msg = '系统接口请求超时'
-    } else if (msg.includes('Request failed with status code')) {
-      msg = '系统接口' + msg.substr(msg.length - 3) + '异常'
+    } else if (status) {
+      msg = `请求失败 (${status})`
     }
     ElMessage.error(msg)
     return Promise.reject(error)

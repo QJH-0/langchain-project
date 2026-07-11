@@ -186,6 +186,7 @@ const loadProjects = async () => {
     const res = await projectApi.list({
       page: pagination.page,
       page_size: pagination.pageSize,
+      status: 'all',
     })
     projects.value = res?.items || []
     pagination.total = res?.total || 0

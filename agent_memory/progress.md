@@ -307,6 +307,31 @@
 - [ ] 搜索接口需要 Elasticsearch（本地未启动，返回 500 连接错误）
 - [ ] MCP 接口需要 `langchain-mcp-adapters`（未安装，路由未注册）
 
+## 前后端联调测试修复 (2026-07-11)
+
+### 已完成任务
+
+#### 后端修复（PostgreSQL 异步模式）
+- [x] 切换数据库到 PostgreSQL（`.env` 中 `DATABASE_TYPE=postgres`）
+- [x] 修复 `mcp.py` PostgreSQL 枚举映射（添加 `values_callable`）
+- [x] 修复 `db/session.py` 禁用 `pool_pre_ping` 避免 PostgreSQL 异步模式 `MissingGreenlet`
+- [x] 修复 `blogs.py` `create_blog` — `flush()` 后访问 `created_at`/`updated_at` 触发 `MissingGreenlet`
+- [x] 修复 `blogs.py` `update_blog` — `_get_or_create_tags()` 调用后访问 `updated_at` 触发 `MissingGreenlet`
+- [x] 修复 `blogs.py` `list_blogs` — 支持 `status=all` 返回所有状态博客（管理后台用）
+- [x] 修复 `projects.py` `create_project` — `db.refresh()` 触发 `MissingGreenlet`
+- [x] 修复 `projects.py` `update_project` — `db.refresh()` 触发 `MissingGreenlet`
+- [x] 修复 `projects.py` `list_projects` — 新增 `status` 参数支持 `status=all`
+
+#### 前端修复
+- [x] 修复 `frontend/src/api/client.ts` — 响应拦截器适配后端直接返回数据格式（无 `code` 包装）
+- [x] 修复 `admin/src/utils/request.ts` — 同上修复，适配后端直接返回数据格式
+- [x] 修复 `admin/src/views/content/BlogManagement.vue` — 博客列表使用 `status=all`
+- [x] 修复 `admin/src/views/content/ProjectManagement.vue` — 项目列表使用 `status=all`
+
+#### 联调验证
+- [x] 后端 API 全部验证通过（认证/博客/项目/分类/标签/新闻/AI/工作流）
+- [x] 前后端 Vite 代理联调验证通过：frontend (3001) + admin (3002) → backend (8000)
+
 ## 其他阶段
 - 无
 
